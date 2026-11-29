@@ -2104,6 +2104,7 @@ function AdminDashboard({ supabase, user }) {
   const [reportLoading,setReportLoading]= useState(false)
   // Pending count loaded on mount — drives banner + tab badge
   const [pendingVerifCount, setPendingVerifCount] = useState(0)
+  const [verifFilter,       setVerifFilter]       = useState('pending') // 'all'|'pending'|'approved'|'rejected'
   // ── Admin profile viewer state ──
   const [profileSearch,  setProfileSearch]  = useState('')
   const [profileRole,    setProfileRole]    = useState('all')
@@ -2256,19 +2257,22 @@ function AdminDashboard({ supabase, user }) {
         .then(({ data }) => setFlagged(data ?? []))
     }
     if (activeTab === 'verification' && verifQueue.length === 0) {
-      // Fetch verification_requests flat (no FK join — avoids PostgREST schema cache errors)
-      // then enrich with profile data in JS
+      // Fetch ALL verification requests (pending + reviewed) — admin needs to review all
       supabase.from('verification_requests')
-        .select('id, user_id, role, nin_number, passport_number, status, submitted_at, reviewer_notes, id_document_path, release_letter_path, cv_path')
-        .eq('status', 'pending')
-        .order('submitted_at', { ascending: true })
-        .limit(100)
+        .select(`id, user_id, role, nin_number, passport_number, status, submitted_at,
+                 reviewed_at, reviewer_notes,
+                 id_document_path, nin_selfie_path, release_letter_path, cv_path,
+                 cac_document_path, facility_pictures, player_contracts,
+                 agent_passport_path, fa_letter_path, fifa_agents_id,
+                 agent_id_path, company_reg_number, official_club_email, fifa_tms_connect_id`)
+        .order('submitted_at', { ascending: false })
+        .limit(200)
         .then(async ({ data: reqs, error: rErr }) => {
-          if (rErr || !reqs?.length) { setVerifQueue([]); return }
-          // Fetch profiles for all user_ids
+          if (rErr) { setError(`Verification queue error: ${rErr.message}`); return }
+          if (!reqs?.length) { setVerifQueue([]); return }
           const uids = [...new Set(reqs.map(r => r.user_id).filter(Boolean))]
           const { data: profRows } = await supabase.from('profiles')
-            .select('id, email, full_name').in('id', uids)
+            .select('id, email, full_name, verification_status, avatar_path').in('id', uids)
           const profMap = Object.fromEntries((profRows ?? []).map(p => [p.id, p]))
           setVerifQueue(reqs.map(r => ({
             ...r,
@@ -3454,11 +3458,11 @@ function AdminDashboard({ supabase, user }) {
       {/* ── Verification Queue ── */}
       {activeTab==='verification' && (
         <div className="card p-4">
-          <div className="d-flex align-items-center justify-content-between mb-4">
+          <div className="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
             <h2 className="h5 fw-bold mb-0" style={{ color:'var(--fc-blue-700)' }}>
               <i className="bi bi-patch-check me-2" />Verification Queue
             </h2>
-            <div className="d-flex gap-2 align-items-center">
+            <div className="d-flex gap-2 align-items-center flex-wrap">
               {pendingVerif>0 && <span className="badge text-bg-warning px-3 py-2">{pendingVerif} pending</span>}
               <button className="btn btn-outline-secondary btn-sm" type="button"
                 onClick={() => { setVerifQueue([]); }}>
@@ -3466,59 +3470,270 @@ function AdminDashboard({ supabase, user }) {
               </button>
             </div>
           </div>
-          {pendingVerif===0 ? (
+
+          {/* Status filter tabs */}
+          <ul className="nav nav-pills mb-4 gap-1 flex-wrap" role="tablist">
+            {[
+              ['all',      'All requests',  verifQueue.length],
+              ['pending',  'Pending',       verifQueue.filter(r=>r.status==='pending').length],
+              ['approved', 'Approved',      verifQueue.filter(r=>r.status==='approved').length],
+              ['rejected', 'Rejected',      verifQueue.filter(r=>r.status==='rejected').length],
+            ].map(([key, label, count]) => (
+              <li className="nav-item" key={key}>
+                <button
+                  className={`nav-link py-1 px-3 d-flex align-items-center gap-1 ${(verifFilter??'all')===key?' active':''}`}
+                  type="button"
+                  onClick={() => setVerifFilter(key)}>
+                  {label}
+                  {count > 0 && (
+                    <span className={`badge rounded-pill ms-1 ${(verifFilter??'all')===key?'bg-white text-primary':'text-bg-secondary'}`}
+                      style={{ fontSize:10 }}>{count}</span>
+                  )}
+                </button>
+              </li>
+            ))}
+          </ul>
+
+          {verifQueue.filter(req => (verifFilter==='all'||!verifFilter) ? true : req.status===verifFilter).length === 0 ? (
             <div className="text-center py-5 text-muted">
               <i className="bi bi-patch-check fs-1 d-block mb-2" style={{ color:'#198754', opacity:.4 }} />
-              <p className="fw-semibold mb-1">All clear!</p>
-              <p className="small">No pending verification requests.</p>
+              <p className="fw-semibold mb-1">{(verifFilter==='all'||!verifFilter) ? 'No requests yet.' : `No ${verifFilter} requests.`}</p>
+              <p className="small">When users submit verification documents they will appear here.</p>
             </div>
-          ) : verifQueue.map(req => (
-            <div key={req.id} className="card p-4 mb-3"
-              style={{ borderLeft:'4px solid var(--fc-blue-500)', background:'rgba(47,125,240,.03)' }}>
-              <div className="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
-                <div className="d-flex align-items-center gap-3">
-                  <span className="fc-icon-badge" style={{ width:44, height:44, background:'var(--fc-gradient-primary)' }}>
-                    <i className={`bi ${ROLE_ICONS[req.role]||'bi-person'}`} />
-                  </span>
-                  <div>
-                    <div className="fw-bold">{req.profiles?.full_name||req.profiles?.email}</div>
-                    <div className="small text-muted">{req.profiles?.email}</div>
-                    <div className="d-flex gap-2 mt-1 flex-wrap">
-                      <span className="badge text-bg-light border text-capitalize">{req.role}</span>
-                      <span className="small text-muted">
-                        Submitted {new Date(req.submitted_at).toLocaleDateString('en-GB',{day:'numeric',month:'short'})}
-                      </span>
+          ) : verifQueue
+              .filter(req => (verifFilter==='all'||!verifFilter) ? true : req.status===verifFilter)
+              .map(req => {
+                // Collect all document links for this request
+                const docs = [
+                  { label: 'ID Document / NIN Selfie', path: req.id_document_path || req.nin_selfie_path, icon: 'bi-person-badge' },
+                  { label: 'Release Letter', path: req.release_letter_path, icon: 'bi-file-earmark-text' },
+                  { label: 'CV / Résumé', path: req.cv_path, icon: 'bi-file-earmark-person' },
+                  { label: 'CAC / Company Registration', path: req.cac_document_path, icon: 'bi-building' },
+                  { label: 'Agent Passport', path: req.agent_passport_path, icon: 'bi-passport' },
+                  { label: 'FA / Federation Letter', path: req.fa_letter_path, icon: 'bi-award' },
+                  { label: 'Agent ID (FIFA)', path: req.agent_id_path, icon: 'bi-patch-check' },
+                ].filter(d => d.path)
+
+                const facilityPics = Array.isArray(req.facility_pictures) ? req.facility_pictures : []
+                const contracts    = Array.isArray(req.player_contracts)   ? req.player_contracts   : []
+
+                const statusColour = req.status === 'approved' ? '#198754'
+                  : req.status === 'rejected' ? '#dc3545'
+                  : '#F5B301'
+                const statusIcon = req.status === 'approved' ? 'bi-patch-check-fill'
+                  : req.status === 'rejected' ? 'bi-x-circle-fill'
+                  : 'bi-hourglass-split'
+
+                return (
+                  <div key={req.id} className="card mb-4"
+                    style={{ borderLeft:`4px solid ${statusColour}`, background:'rgba(47,125,240,.02)' }}>
+
+                    {/* ── Request header ── */}
+                    <div className="p-4 pb-3">
+                      <div className="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+                        <div className="d-flex align-items-center gap-3">
+                          {/* Avatar */}
+                          {req.profiles?.avatar_path ? (
+                            <img src={req.profiles.avatar_path} alt={req.profiles.full_name}
+                              className="rounded-circle flex-shrink-0"
+                              style={{ width:52, height:52, objectFit:'cover', border:`2px solid ${statusColour}44` }} />
+                          ) : (
+                            <span className="fc-icon-badge flex-shrink-0"
+                              style={{ width:52, height:52, background:'var(--fc-gradient-primary)' }}>
+                              <i className={`bi ${ROLE_ICONS[req.role]||'bi-person'}`} />
+                            </span>
+                          )}
+                          <div>
+                            <div className="fw-bold fs-6">{req.profiles?.full_name || req.profiles?.email}</div>
+                            <div className="small text-muted">{req.profiles?.email}</div>
+                            <div className="d-flex gap-2 mt-1 flex-wrap">
+                              <span className="badge text-bg-primary text-capitalize">
+                                <i className={`bi ${ROLE_ICONS[req.role]||'bi-person'} me-1`} />
+                                {ROLE_LABELS[req.role] ?? req.role}
+                              </span>
+                              <span className="small text-muted">
+                                <i className="bi bi-calendar3 me-1" />
+                                Submitted {new Date(req.submitted_at).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'2-digit'})}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                        <span className="badge px-3 py-2 d-flex align-items-center gap-1"
+                          style={{ background: statusColour + '18', color: statusColour, border: `1px solid ${statusColour}44`, fontSize: 12 }}>
+                          <i className={`bi ${statusIcon}`} />
+                          {req.status === 'approved' ? 'Approved' : req.status === 'rejected' ? 'Rejected' : 'Pending Review'}
+                        </span>
+                      </div>
+
+                      {/* ID numbers */}
+                      <div className="d-flex flex-wrap gap-3 mb-3">
+                        {req.nin_number && (
+                          <div className="small">
+                            <span className="text-muted">NIN:</span>{' '}
+                            <code className="text-success">{req.nin_number.slice(0,4)}••••••{req.nin_number.slice(-2)}</code>
+                          </div>
+                        )}
+                        {req.passport_number && (
+                          <div className="small">
+                            <span className="text-muted">Passport:</span>{' '}
+                            <code className="text-primary">{req.passport_number.slice(0,3)}••••{req.passport_number.slice(-2)}</code>
+                          </div>
+                        )}
+                        {req.company_reg_number && (
+                          <div className="small">
+                            <span className="text-muted">Company Reg:</span>{' '}
+                            <code>{req.company_reg_number}</code>
+                          </div>
+                        )}
+                        {req.official_club_email && (
+                          <div className="small">
+                            <span className="text-muted">Club email:</span>{' '}
+                            <code>{req.official_club_email}</code>
+                          </div>
+                        )}
+                        {req.fifa_tms_connect_id && (
+                          <div className="small">
+                            <span className="text-muted">FIFA TMS:</span>{' '}
+                            <code>{req.fifa_tms_connect_id}</code>
+                          </div>
+                        )}
+                        {req.fifa_agents_id && (
+                          <div className="small">
+                            <span className="text-muted">FIFA Agents ID:</span>{' '}
+                            <code>{req.fifa_agents_id}</code>
+                          </div>
+                        )}
+                      </div>
                     </div>
+
+                    {/* ── DOCUMENTS SECTION ── */}
+                    {(docs.length > 0 || facilityPics.length > 0 || contracts.length > 0) && (
+                      <div className="px-4 pb-3">
+                        <div className="fw-semibold small mb-2" style={{ color:'var(--fc-blue-700)' }}>
+                          <i className="bi bi-folder-fill me-1 text-warning" />
+                          Submitted Documents ({docs.length + facilityPics.length + contracts.length} files)
+                          <span className="badge text-bg-warning ms-2" style={{ fontSize:9 }}>REVIEW BEFORE APPROVING</span>
+                        </div>
+
+                        <div className="card p-3" style={{ background:'rgba(245,179,1,.04)', border:'1px solid rgba(245,179,1,.2)' }}>
+                          <div className="row g-2">
+                            {docs.map(({ label, path, icon }) => (
+                              <div key={label} className="col-12 col-sm-6">
+                                <a href={path} target="_blank" rel="noopener noreferrer"
+                                  className="d-flex align-items-center gap-2 p-2 rounded text-decoration-none"
+                                  style={{ background:'rgba(47,125,240,.06)', border:'1px solid rgba(47,125,240,.15)', color:'var(--fc-blue-700)', fontSize:13 }}>
+                                  <i className={`bi ${icon} flex-shrink-0 text-primary`} style={{ fontSize:18 }} />
+                                  <div className="min-w-0">
+                                    <div className="fw-semibold text-truncate" style={{ fontSize:12 }}>{label}</div>
+                                    <div className="text-muted" style={{ fontSize:10 }}>Click to open document</div>
+                                  </div>
+                                  <i className="bi bi-box-arrow-up-right ms-auto flex-shrink-0 text-primary" style={{ fontSize:12 }} />
+                                </a>
+                              </div>
+                            ))}
+
+                            {/* Facility pictures */}
+                            {facilityPics.length > 0 && (
+                              <div className="col-12">
+                                <div className="fw-semibold small mb-2 text-muted">
+                                  <i className="bi bi-images me-1" />Facility Pictures ({facilityPics.length})
+                                </div>
+                                <div className="d-flex flex-wrap gap-2">
+                                  {facilityPics.map((url, i) => (
+                                    <a key={i} href={url} target="_blank" rel="noopener noreferrer">
+                                      <img src={url} alt={`Facility ${i+1}`}
+                                        className="rounded"
+                                        style={{ width:80, height:80, objectFit:'cover', border:'2px solid rgba(47,125,240,.2)' }}
+                                        onError={e => { e.target.src = ''; e.target.alt = 'Image unavailable' }} />
+                                    </a>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+
+                            {/* Player contracts */}
+                            {contracts.length > 0 && (
+                              <div className="col-12">
+                                <div className="fw-semibold small mb-2 text-muted">
+                                  <i className="bi bi-file-earmark-lock me-1" />Player Contracts ({contracts.length})
+                                </div>
+                                <div className="d-flex flex-wrap gap-2">
+                                  {contracts.map((url, i) => (
+                                    <a key={i} href={url} target="_blank" rel="noopener noreferrer"
+                                      className="btn btn-sm btn-outline-primary d-flex align-items-center gap-1">
+                                      <i className="bi bi-file-earmark-pdf" />Contract {i+1}
+                                    </a>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* No documents uploaded */}
+                    {docs.length === 0 && facilityPics.length === 0 && contracts.length === 0 && (
+                      <div className="px-4 pb-3">
+                        <div className="alert alert-warning py-2 small d-flex align-items-center gap-2">
+                          <i className="bi bi-exclamation-triangle-fill" />
+                          No documents uploaded with this request. Contact the user before approving.
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Reviewer notes (if already reviewed) */}
+                    {req.reviewer_notes && req.status !== 'pending' && (
+                      <div className="px-4 pb-3">
+                        <div className="alert py-2 small"
+                          style={{ background: req.status==='approved' ? 'rgba(25,135,84,.08)' : 'rgba(220,53,69,.08)',
+                                   border: `1px solid ${req.status==='approved' ? '#19875433' : '#dc354533'}` }}>
+                          <i className="bi bi-chat-square-text me-1" />
+                          <strong>Admin note:</strong> {req.reviewer_notes}
+                          {req.reviewed_at && (
+                            <span className="ms-2 text-muted" style={{ fontSize:10 }}>
+                              — {new Date(req.reviewed_at).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'2-digit'})}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* ── Action area — only for PENDING requests ── */}
+                    {req.status === 'pending' && (
+                      <div className="px-4 pb-4 border-top pt-3" style={{ background:'rgba(0,0,0,.02)' }}>
+                        <div className="fw-semibold small mb-2" style={{ color:'var(--fc-blue-700)' }}>
+                          <i className="bi bi-shield-check me-1" />Admin Decision
+                        </div>
+                        <div className="mb-3">
+                          <label className="form-label small fw-semibold" htmlFor={`note-${req.id}`}>
+                            Decision note <span className="text-muted fw-normal">(recommended — sent to user)</span>
+                          </label>
+                          <textarea id={`note-${req.id}`} className="form-control form-control-sm" rows={2}
+                            placeholder="e.g. Documents verified — NIN confirmed · or · Document quality too low, please re-upload…"
+                            value={verifNote[req.id]??''}
+                            onChange={e => setVerifNote(n => ({...n,[req.id]:e.target.value}))} />
+                        </div>
+                        <div className="d-flex gap-2 flex-wrap align-items-center">
+                          <button className="btn btn-success d-flex align-items-center gap-2" type="button"
+                            disabled={saving} onClick={() => approveVerif(req)}>
+                            {saving ? <span className="spinner-border spinner-border-sm" /> : <i className="bi bi-patch-check-fill" />}
+                            Approve & Verify
+                          </button>
+                          <button className="btn btn-outline-danger d-flex align-items-center gap-2" type="button"
+                            disabled={saving} onClick={() => rejectVerif(req)}>
+                            <i className="bi bi-x-circle" />Reject
+                          </button>
+                          <div className="small text-muted ms-auto">
+                            <i className="bi bi-info-circle me-1" />Review all documents above before deciding
+                          </div>
+                        </div>
+                      </div>
+                    )}
                   </div>
-                </div>
-                <span className="badge text-bg-warning px-3 py-2">Pending Review</span>
-              </div>
-              {req.nin_number && (
-                <div className="small text-muted mb-2">
-                  <i className="bi bi-person-badge me-1" />NIN on file: <code>{req.nin_number.slice(0,4)}*******</code>
-                </div>
-              )}
-              <div className="mb-3">
-                <label className="form-label small fw-semibold" htmlFor={`note-${req.id}`}>
-                  Admin note <span className="text-muted fw-normal">(optional)</span>
-                </label>
-                <input id={`note-${req.id}`} className="form-control form-control-sm"
-                  placeholder="Reason for approval or rejection…"
-                  value={verifNote[req.id]??''}
-                  onChange={e => setVerifNote(n => ({...n,[req.id]:e.target.value}))} />
-              </div>
-              <div className="d-flex gap-2 flex-wrap">
-                <button className="btn btn-success d-flex align-items-center gap-2" type="button"
-                  disabled={saving} onClick={() => approveVerif(req)}>
-                  <i className="bi bi-patch-check-fill" />Approve & Verify
-                </button>
-                <button className="btn btn-outline-danger d-flex align-items-center gap-2" type="button"
-                  disabled={saving} onClick={() => rejectVerif(req)}>
-                  <i className="bi bi-x-circle" />Reject
-                </button>
-              </div>
-            </div>
-          ))}
+                )
+              })
+          }
         </div>
       )}
 

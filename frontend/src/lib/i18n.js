@@ -1347,3 +1347,25 @@ export function observeLocalization(root, language) {
   ['No players match your filters', 'Aucun joueur ne correspond',        'Nenhum jogador corresponde',      'لا يوجد لاعبون يتطابقون مع الفلاتر','Ningún jugador coincide con los filtros'],
   ['Try adjusting the position, region, or turning off "Verified Only".', 'Essayez d\'ajuster le poste, la région ou désactivez "Vérifiés uniquement".', 'Tente ajustar a posição, região ou desativar "Apenas verificados".', 'جرّب تعديل المركز أو المنطقة أو إلغاء فلتر "الموثّقون فقط".', 'Intenta ajustar la posición, región o desactivar "Solo verificados".'],
 ].forEach(([en, fr, pt, ar, es]) => { catalog[en] = { fr, pt, ar, es } })
+
+// ── Verification queue document review strings ──
+;[
+  ['Submitted Documents',           'Documents soumis',                  'Documentos submetidos',           'المستندات المقدّمة',                 'Documentos enviados'],
+  ['REVIEW BEFORE APPROVING',       'EXAMINER AVANT D\'APPROUVER',       'REVER ANTES DE APROVAR',          'مراجعة قبل الموافقة',               'REVISAR ANTES DE APROBAR'],
+  ['ID Document / NIN Selfie',      'Document d\'identité / Selfie NIN', 'Documento de identidade / Selfie NIN', 'مستند الهوية / صورة NIN',         'Documento de identidad / Selfie NIN'],
+  ['Release Letter',                'Lettre de dégagement',              'Carta de desvinculação',          'خطاب الإفراج',                      'Carta de desvinculación'],
+  ['CAC / Company Registration',    'Enregistrement CAC / société',      'Registo CAC / empresa',           'تسجيل CAC / الشركة',                'Registro CAC / empresa'],
+  ['Agent Passport',                'Passeport de l\'agent',             'Passaporte do agente',            'جواز سفر الوكيل',                   'Pasaporte del agente'],
+  ['FA / Federation Letter',        'Lettre FA / Fédération',            'Carta FA / Federação',            'خطاب الاتحاد',                      'Carta FA / Federación'],
+  ['Agent ID (FIFA)',                'ID Agent (FIFA)',                   'ID Agente (FIFA)',                 'هوية الوكيل (FIFA)',                 'ID Agente (FIFA)'],
+  ['Facility Pictures',             'Photos des installations',          'Fotos das instalações',           'صور المنشآت',                       'Fotos de las instalaciones'],
+  ['Player Contracts',              'Contrats de joueurs',               'Contratos de jogadores',          'عقود اللاعبين',                     'Contratos de jugadores'],
+  ['Click to open document',        'Cliquer pour ouvrir',               'Clique para abrir',               'انقر للفتح',                        'Haz clic para abrir'],
+  ['No documents uploaded with this request. Contact the user before approving.', 'Aucun document soumis. Contactez l\'utilisateur avant d\'approuver.', 'Nenhum documento submetido. Contacte o utilizador antes de aprovar.', 'لم يُرفع أي مستند. تواصل مع المستخدم قبل الموافقة.', 'No se subieron documentos. Contacta al usuario antes de aprobar.'],
+  ['Admin Decision',                'Décision admin',                    'Decisão do admin',                'قرار المسؤول',                      'Decisión del administrador'],
+  ['Decision note',                 'Note de décision',                  'Nota de decisão',                 'ملاحظة القرار',                     'Nota de decisión'],
+  ['Review all documents above before deciding', 'Examinez tous les documents avant de décider', 'Reveja todos os documentos antes de decidir', 'راجع جميع المستندات قبل اتخاذ القرار', 'Revisa todos los documentos antes de decidir'],
+  ['All requests',                  'Toutes les demandes',               'Todos os pedidos',                'جميع الطلبات',                      'Todas las solicitudes'],
+  ['Pending',                       'En attente',                        'Pendente',                        'معلّق',                              'Pendiente'],
+  ['Approved',                      'Approuvé',                          'Aprovado',                        'موافق عليه',                        'Aprobado'],
+].forEach(([en, fr, pt, ar, es]) => { catalog[en] = { fr, pt, ar, es } })
