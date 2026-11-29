@@ -351,6 +351,98 @@ function ActivityFeedPost({ supabase, user, activityText, onDone }) {
   )
 }
 
+// ── SignedDocLink — generates a signed URL for a private-documents storage path ──
+function SignedDocLink({ label, path, icon, supabase, compact = false }) {
+  const [url,     setUrl]     = useState(null)
+  const [loading, setLoading] = useState(false)
+  const [error,   setError]   = useState(false)
+
+  const getUrl = async () => {
+    if (url) { window.open(url, '_blank', 'noopener,noreferrer'); return }
+    if (!path || loading) return
+    setLoading(true); setError(false)
+    if (path.startsWith('http')) {
+      setUrl(path); window.open(path, '_blank', 'noopener,noreferrer'); setLoading(false); return
+    }
+    const { data, error: err } = await supabase.storage
+      .from('private-documents')
+      .createSignedUrl(path, 3600)
+    setLoading(false)
+    if (err || !data?.signedUrl) { setError(true); return }
+    setUrl(data.signedUrl)
+    window.open(data.signedUrl, '_blank', 'noopener,noreferrer')
+  }
+
+  if (compact) {
+    return (
+      <button type="button"
+        className="btn btn-sm btn-outline-primary d-flex align-items-center gap-1"
+        onClick={getUrl} disabled={loading}>
+        {loading ? <span className="spinner-border spinner-border-sm" /> : <i className={`bi ${icon}`} />}
+        {label}
+        {error && <span className="text-danger ms-1">⚠️</span>}
+      </button>
+    )
+  }
+
+  return (
+    <button type="button"
+      className="d-flex align-items-center gap-2 p-2 rounded w-100 border-0 text-start"
+      style={{ background:'rgba(47,125,240,.06)', outline:'1px solid rgba(47,125,240,.15)', color:'var(--fc-blue-700)', fontSize:13, cursor:'pointer' }}
+      onClick={getUrl}
+      disabled={loading}>
+      {loading
+        ? <span className="spinner-border spinner-border-sm flex-shrink-0 text-primary" />
+        : <i className={`bi ${icon} flex-shrink-0 text-primary`} style={{ fontSize:18 }} />
+      }
+      <div className="min-w-0 flex-grow-1">
+        <div className="fw-semibold text-truncate" style={{ fontSize:12 }}>{label}</div>
+        <div className="text-muted" style={{ fontSize:10 }}>
+          {error ? '⚠️ Could not load — check storage access' : 'Click to open securely (1-hour link)'}
+        </div>
+      </div>
+      <i className="bi bi-box-arrow-up-right ms-auto flex-shrink-0 text-primary" style={{ fontSize:12 }} />
+    </button>
+  )
+}
+
+// ── SignedImageThumb — thumbnail with signed URL ──────────────────────────────
+function SignedImageThumb({ path, supabase, label }) {
+  const [imgUrl,  setImgUrl]  = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [error,   setError]   = useState(false)
+
+  useEffect(() => {
+    if (!path) { setLoading(false); return }
+    if (path.startsWith('http')) { setImgUrl(path); setLoading(false); return }
+    supabase.storage.from('private-documents').createSignedUrl(path, 3600)
+      .then(({ data, error: err }) => {
+        setLoading(false)
+        if (err || !data?.signedUrl) { setError(true); return }
+        setImgUrl(data.signedUrl)
+      })
+  }, [path, supabase])
+
+  if (loading) return (
+    <div className="rounded d-flex align-items-center justify-content-center"
+      style={{ width:80, height:80, background:'var(--bs-secondary-bg)', border:'2px solid var(--bs-border-color)' }}>
+      <span className="spinner-border spinner-border-sm text-primary" />
+    </div>
+  )
+  if (error || !imgUrl) return (
+    <div className="rounded d-flex align-items-center justify-content-center"
+      style={{ width:80, height:80, background:'rgba(220,53,69,.1)', border:'2px solid rgba(220,53,69,.3)' }}>
+      <i className="bi bi-image text-danger" style={{ fontSize:24 }} />
+    </div>
+  )
+  return (
+    <a href={imgUrl} target="_blank" rel="noopener noreferrer" title={label}>
+      <img src={imgUrl} alt={label} className="rounded"
+        style={{ width:80, height:80, objectFit:'cover', border:'2px solid rgba(47,125,240,.2)' }} />
+    </a>
+  )
+}
+
 // ——— Player dashboard —————————————————————————————————————————————————————————
 
 function PlayerDashboard({ supabase, user, profile }) {
@@ -3512,7 +3604,21 @@ function AdminDashboard({ supabase, user }) {
           ) : verifQueue
               .filter(req => (verifFilter==='all'||!verifFilter) ? true : req.status===verifFilter)
               .map(req => {
-                // Collect all document links for this request
+                // Helper: resolve a storage path to a viewable URL
+                // Paths are stored as relative paths in private-documents bucket
+                // We generate signed URLs (1 hour) for secure admin access
+                const resolveDocUrl = async (path) => {
+                  if (!path) return null
+                  // If already a full URL (http/https), use directly
+                  if (path.startsWith('http')) return path
+                  // Otherwise generate a signed URL from private-documents bucket
+                  const { data } = await supabase.storage
+                    .from('private-documents')
+                    .createSignedUrl(path, 3600)
+                  return data?.signedUrl || null
+                }
+
+                // Collect all document paths for this request
                 const docs = [
                   { label: 'ID Document / NIN Selfie',    path: req.id_document_path || req.nin_selfie_path, icon: 'bi-person-badge' },
                   { label: 'Release Letter',               path: req.release_letter_path,   icon: 'bi-file-earmark-text' },
@@ -3633,16 +3739,12 @@ function AdminDashboard({ supabase, user }) {
                           <div className="row g-2">
                             {docs.map(({ label, path, icon }) => (
                               <div key={label} className="col-12 col-sm-6">
-                                <a href={path} target="_blank" rel="noopener noreferrer"
-                                  className="d-flex align-items-center gap-2 p-2 rounded text-decoration-none"
-                                  style={{ background:'rgba(47,125,240,.06)', border:'1px solid rgba(47,125,240,.15)', color:'var(--fc-blue-700)', fontSize:13 }}>
-                                  <i className={`bi ${icon} flex-shrink-0 text-primary`} style={{ fontSize:18 }} />
-                                  <div className="min-w-0">
-                                    <div className="fw-semibold text-truncate" style={{ fontSize:12 }}>{label}</div>
-                                    <div className="text-muted" style={{ fontSize:10 }}>Click to open document</div>
-                                  </div>
-                                  <i className="bi bi-box-arrow-up-right ms-auto flex-shrink-0 text-primary" style={{ fontSize:12 }} />
-                                </a>
+                                <SignedDocLink
+                                  label={label}
+                                  path={path}
+                                  icon={icon}
+                                  supabase={supabase}
+                                />
                               </div>
                             ))}
 
@@ -3653,13 +3755,13 @@ function AdminDashboard({ supabase, user }) {
                                   <i className="bi bi-images me-1" />Facility Pictures ({facilityPics.length})
                                 </div>
                                 <div className="d-flex flex-wrap gap-2">
-                                  {facilityPics.map((url, i) => (
-                                    <a key={i} href={url} target="_blank" rel="noopener noreferrer">
-                                      <img src={url} alt={`Facility ${i+1}`}
-                                        className="rounded"
-                                        style={{ width:80, height:80, objectFit:'cover', border:'2px solid rgba(47,125,240,.2)' }}
-                                        onError={e => { e.target.src = ''; e.target.alt = 'Image unavailable' }} />
-                                    </a>
+                                  {facilityPics.map((rawPath, i) => (
+                                    <SignedImageThumb
+                                      key={i}
+                                      path={rawPath}
+                                      supabase={supabase}
+                                      label={`Facility ${i+1}`}
+                                    />
                                   ))}
                                 </div>
                               </div>
@@ -3672,11 +3774,15 @@ function AdminDashboard({ supabase, user }) {
                                   <i className="bi bi-file-earmark-lock me-1" />Player Contracts ({contracts.length})
                                 </div>
                                 <div className="d-flex flex-wrap gap-2">
-                                  {contracts.map((url, i) => (
-                                    <a key={i} href={url} target="_blank" rel="noopener noreferrer"
-                                      className="btn btn-sm btn-outline-primary d-flex align-items-center gap-1">
-                                      <i className="bi bi-file-earmark-pdf" />Contract {i+1}
-                                    </a>
+                                  {contracts.map((rawPath, i) => (
+                                    <SignedDocLink
+                                      key={i}
+                                      label={`Contract ${i+1}`}
+                                      path={rawPath}
+                                      icon="bi-file-earmark-pdf"
+                                      supabase={supabase}
+                                      compact
+                                    />
                                   ))}
                                 </div>
                               </div>
