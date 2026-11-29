@@ -82,6 +82,20 @@ export const ANALYST_SPECIALISATIONS = [
   'Biomechanics Analyst',
 ]
 
+// ─── Agent / Scout types ──────────────────────────────────────────────────────
+export const AGENT_TYPES = [
+  'Licensed FIFA Agent',
+  'Licensed National Agent',
+  'Unlicensed Scout',
+  'Club Scout',
+  'Regional Scout',
+  'International Scout',
+  'Chief Scout',
+  'Agent & Scout',
+  'Player Intermediary',
+  'Club Intermediary',
+]
+
 // ─── Analyst tools / software ────────────────────────────────────────────────
 export const ANALYST_TOOLS = [
   'Wyscout', 'InStat', 'StatsBomb IQ', 'Opta', 'Hudl Sportscode',

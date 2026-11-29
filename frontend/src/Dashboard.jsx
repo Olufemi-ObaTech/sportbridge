@@ -9,7 +9,7 @@ import RecommendWithMediaForm from './RecommendWithMediaForm.jsx'
 import TryoutForm from './TryoutForm.jsx'
 import VerifyForm, { CvOnlyForm } from './VerifyForm.jsx'
 import { blockContactInfo } from './lib/uploadGuards'
-import { FOOTBALL_POSITIONS, REGIONS, STAFF_ROLES } from './lib/features'
+import { FOOTBALL_POSITIONS, REGIONS, STAFF_ROLES, AGENT_TYPES, PLAYER_SPECIALISATIONS } from './lib/features'
 import { sendNotification } from './lib/notify'
 import { generateVerificationId } from './lib/verificationId'
 // ——— constants ————————————————————————————————————————————————————————————————
@@ -1212,6 +1212,7 @@ function AgentDashboard({ supabase, user, profile }) {
       setAgent(a)
       setDraft({
         agency_name:      ag.agency_name      ?? '',
+        agent_type:       ag.agent_type       ?? '',
         sport:            ag.sport            ?? 'football',
         nationality:      ag.nationality      ?? '',
         gender:           ag.gender           ?? '',
@@ -1243,6 +1244,7 @@ function AgentDashboard({ supabase, user, profile }) {
     const payload = {
       user_id:          user.id,
       agency_name:      draft.agency_name.trim()  || null,
+      agent_type:       draft.agent_type?.trim()  || null,
       sport:            draft.sport,
       nationality:      draft.nationality          || null,
       gender:           draft.gender               || null,
@@ -1304,6 +1306,12 @@ function AgentDashboard({ supabase, user, profile }) {
           <SectionCard title="Agency profile">
             <FormRow>
               <Field label="Agency / company name"><input className="form-control" value={draft.agency_name} onChange={upd('agency_name')} placeholder="e.g. Elite Sports Management" /></Field>
+              <Field label="Agent / Scout type">
+                <select className="form-select" value={draft.agent_type ?? ''} onChange={upd('agent_type')}>
+                  <option value="">— Select type —</option>
+                  {AGENT_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+                </select>
+              </Field>
               <Field label="Primary sport">
                 <select className="form-select" value={draft.sport} onChange={upd('sport')}>
                   <option value="football">Football</option><option value="basketball">Basketball</option>
@@ -2263,8 +2271,9 @@ function AdminDashboard({ supabase, user }) {
                  reviewed_at, reviewer_notes,
                  id_document_path, nin_selfie_path, release_letter_path, cv_path,
                  cac_document_path, facility_pictures, player_contracts,
-                 agent_passport_path, fa_letter_path, fifa_agents_id,
-                 agent_id_path, company_reg_number, official_club_email, fifa_tms_connect_id`)
+                 agent_passport_path, coach_passport_path, license_path,
+                 fifa_agent_id, fa_verification_body, coach_fa_body,
+                 company_reg_number, official_email`)
         .order('submitted_at', { ascending: false })
         .limit(200)
         .then(async ({ data: reqs, error: rErr }) => {
@@ -3505,13 +3514,12 @@ function AdminDashboard({ supabase, user }) {
               .map(req => {
                 // Collect all document links for this request
                 const docs = [
-                  { label: 'ID Document / NIN Selfie', path: req.id_document_path || req.nin_selfie_path, icon: 'bi-person-badge' },
-                  { label: 'Release Letter', path: req.release_letter_path, icon: 'bi-file-earmark-text' },
-                  { label: 'CV / Résumé', path: req.cv_path, icon: 'bi-file-earmark-person' },
-                  { label: 'CAC / Company Registration', path: req.cac_document_path, icon: 'bi-building' },
-                  { label: 'Agent Passport', path: req.agent_passport_path, icon: 'bi-passport' },
-                  { label: 'FA / Federation Letter', path: req.fa_letter_path, icon: 'bi-award' },
-                  { label: 'Agent ID (FIFA)', path: req.agent_id_path, icon: 'bi-patch-check' },
+                  { label: 'ID Document / NIN Selfie',    path: req.id_document_path || req.nin_selfie_path, icon: 'bi-person-badge' },
+                  { label: 'Release Letter',               path: req.release_letter_path,   icon: 'bi-file-earmark-text' },
+                  { label: 'CV / Résumé',                  path: req.cv_path,               icon: 'bi-file-earmark-person' },
+                  { label: 'CAC / Company Registration',   path: req.cac_document_path,     icon: 'bi-building' },
+                  { label: 'Agent / Coach Passport',       path: req.agent_passport_path || req.coach_passport_path, icon: 'bi-passport' },
+                  { label: 'Licence / FA Letter',          path: req.license_path,          icon: 'bi-award' },
                 ].filter(d => d.path)
 
                 const facilityPics = Array.isArray(req.facility_pictures) ? req.facility_pictures : []
@@ -3585,22 +3593,28 @@ function AdminDashboard({ supabase, user }) {
                             <code>{req.company_reg_number}</code>
                           </div>
                         )}
-                        {req.official_club_email && (
+                        {req.official_email && (
                           <div className="small">
                             <span className="text-muted">Club email:</span>{' '}
-                            <code>{req.official_club_email}</code>
+                            <code>{req.official_email}</code>
                           </div>
                         )}
-                        {req.fifa_tms_connect_id && (
+                        {req.fa_verification_body && (
                           <div className="small">
-                            <span className="text-muted">FIFA TMS:</span>{' '}
-                            <code>{req.fifa_tms_connect_id}</code>
+                            <span className="text-muted">FA/TMS Info:</span>{' '}
+                            <code>{req.fa_verification_body}</code>
                           </div>
                         )}
-                        {req.fifa_agents_id && (
+                        {req.coach_fa_body && (
+                          <div className="small">
+                            <span className="text-muted">FA Body:</span>{' '}
+                            <code>{req.coach_fa_body}</code>
+                          </div>
+                        )}
+                        {req.fifa_agent_id && (
                           <div className="small">
                             <span className="text-muted">FIFA Agents ID:</span>{' '}
-                            <code>{req.fifa_agents_id}</code>
+                            <code>{req.fifa_agent_id}</code>
                           </div>
                         )}
                       </div>
