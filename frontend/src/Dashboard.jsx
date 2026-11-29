@@ -352,25 +352,66 @@ function ActivityFeedPost({ supabase, user, activityText, onDone }) {
 }
 
 // ── SignedDocLink — generates a signed URL for a private-documents storage path ──
+// Handles both correct paths and legacy corrupted paths (duplicated UUID segments)
 function SignedDocLink({ label, path, icon, supabase, compact = false }) {
   const [url,     setUrl]     = useState(null)
   const [loading, setLoading] = useState(false)
   const [error,   setError]   = useState(false)
 
+  // Clean a corrupted path: remove duplicated UUID/segment sequences
+  const cleanPath = (rawPath) => {
+    if (!rawPath) return null
+    if (rawPath.startsWith('http')) return rawPath
+    // UUID pattern
+    const uuidRe = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi
+    const segments = rawPath.split('/')
+    // Remove consecutive duplicate segments
+    const cleaned = []
+    for (const seg of segments) {
+      if (!seg) continue
+      if (cleaned[cleaned.length - 1] !== seg) cleaned.push(seg)
+    }
+    return cleaned.join('/')
+  }
+
   const getUrl = async () => {
     if (url) { window.open(url, '_blank', 'noopener,noreferrer'); return }
     if (!path || loading) return
     setLoading(true); setError(false)
+
     if (path.startsWith('http')) {
       setUrl(path); window.open(path, '_blank', 'noopener,noreferrer'); setLoading(false); return
     }
-    const { data, error: err } = await supabase.storage
-      .from('private-documents')
-      .createSignedUrl(path, 3600)
+
+    // Try cleaned path first, then original
+    const pathsToTry = [cleanPath(path), path].filter(Boolean)
+    for (const tryPath of pathsToTry) {
+      const { data, error: err } = await supabase.storage
+        .from('private-documents')
+        .createSignedUrl(tryPath, 3600)
+      if (!err && data?.signedUrl) {
+        setUrl(data.signedUrl)
+        window.open(data.signedUrl, '_blank', 'noopener,noreferrer')
+        setLoading(false)
+        return
+      }
+    }
+
+    // If both fail, try public-media bucket (some docs stored there)
+    for (const tryPath of pathsToTry) {
+      const { data } = await supabase.storage
+        .from('public-media')
+        .createSignedUrl(tryPath, 3600)
+      if (data?.signedUrl) {
+        setUrl(data.signedUrl)
+        window.open(data.signedUrl, '_blank', 'noopener,noreferrer')
+        setLoading(false)
+        return
+      }
+    }
+
+    setError(true)
     setLoading(false)
-    if (err || !data?.signedUrl) { setError(true); return }
-    setUrl(data.signedUrl)
-    window.open(data.signedUrl, '_blank', 'noopener,noreferrer')
   }
 
   if (compact) {

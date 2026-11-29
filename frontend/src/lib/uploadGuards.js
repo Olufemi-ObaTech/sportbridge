@@ -259,11 +259,13 @@ export async function guardedUpload(supabase, file, bucket, pathPrefix, type, us
 
   // Step 3: upload
   const ext      = file.name.split('.').pop()?.toLowerCase()
-  const normalizedPrefix = pathPrefix.replace(/^\/+|\/+$/g, '')
-  const safePrefix = normalizedPrefix.startsWith(`${userId}/`)
-    ? normalizedPrefix
-    : `${userId}/${normalizedPrefix}`
-  const filename = `${safePrefix}/${hash.slice(0, 16)}.${ext}`
+  // Build a clean path: always userId/folder/hash.ext
+  // Strip any leading userId from pathPrefix to avoid duplication
+  const cleanPrefix = pathPrefix
+    .replace(/^\/+|\/+$/g, '')           // trim slashes
+    .replace(new RegExp(`^${userId}/?`), '') // remove leading userId if present
+    .replace(/\/+/g, '/')                // collapse double slashes
+  const filename = `${userId}/${cleanPrefix}/${hash.slice(0, 16)}.${ext}`.replace(/\/+/g, '/')
 
   const { data, error: uploadError } = await supabase.storage
     .from(bucket)
