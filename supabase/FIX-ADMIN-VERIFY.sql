@@ -239,12 +239,24 @@ CREATE TRIGGER protect_profile_verification_fields
   BEFORE UPDATE ON public.profiles
   FOR EACH ROW EXECUTE FUNCTION public.protect_verification_fields();
 
--- Final verification
+-- ── 11. Final verification — confirm everything worked ────────────────────────
 SELECT
   p.email,
   p.role,
   p.status,
-  p.verification_status,
-  public.current_user_is_admin() AS is_admin_now
+  p.verification_status
 FROM public.profiles p
 WHERE p.email = 'sportbridge.online@gmail.com';
+
+-- Check functions exist
+SELECT proname, prosecdef AS security_definer
+FROM pg_proc
+WHERE proname IN ('is_admin', 'current_user_is_admin')
+  AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = 'public');
+
+-- Check policies on verification_requests
+SELECT policyname, cmd
+FROM pg_policies
+WHERE tablename = 'verification_requests'
+ORDER BY policyname;
+
