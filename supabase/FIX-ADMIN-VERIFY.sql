@@ -74,8 +74,9 @@ CREATE POLICY "profiles_delete" ON public.profiles
 -- ── 4. notifications — admin can insert for any user ─────────────────────────
 ALTER TABLE public.notifications ENABLE ROW LEVEL SECURITY;
 
-DROP POLICY IF EXISTS "notifications_own"   ON public.notifications;
-DROP POLICY IF EXISTS "notifications_admin" ON public.notifications;
+DROP POLICY IF EXISTS "notifications_own"          ON public.notifications;
+DROP POLICY IF EXISTS "notifications_admin"         ON public.notifications;
+DROP POLICY IF EXISTS "notifications_insert_admin"  ON public.notifications;
 
 CREATE POLICY "notifications_own" ON public.notifications
   FOR ALL USING (auth.uid() = user_id);
