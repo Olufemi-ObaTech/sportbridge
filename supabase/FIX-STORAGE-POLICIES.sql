@@ -90,7 +90,8 @@ CREATE POLICY "public_media_delete" ON storage.objects
 SELECT
   policyname,
   cmd AS operation,
-  roles
-FROM storage.policies
-WHERE bucket_id IN ('private-documents', 'public-media')
-ORDER BY bucket_id, policyname;
+  qual
+FROM pg_policies
+WHERE schemaname = 'storage'
+  AND tablename = 'objects'
+ORDER BY policyname;
