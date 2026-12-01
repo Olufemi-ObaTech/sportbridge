@@ -2280,13 +2280,15 @@ function AdminDashboard({ supabase, user }) {
   const [flagged,      setFlagged]     = useState([])
   const [verifQueue,   setVerifQueue]  = useState([])
   const [verifNote,    setVerifNote]   = useState({})
+  const [verifInboxMsg,setVerifInboxMsg]= useState({}) // per-card custom inbox message draft
+  const [sendingMsg,   setSendingMsg]  = useState({})  // per-card sending spinner
   const [reportQueue,  setReportQueue] = useState([])
   const [reportNote,   setReportNote]  = useState({})
   const [reportFilter, setReportFilter]= useState('all')
   const [reportLoading,setReportLoading]= useState(false)
   // Pending count loaded on mount — drives banner + tab badge
   const [pendingVerifCount, setPendingVerifCount] = useState(0)
-  const [verifFilter,       setVerifFilter]       = useState('pending') // 'all'|'pending'|'approved'|'rejected'
+  const [verifFilter,       setVerifFilter]       = useState('all') // 'all'|'pending'|'unverified'|'approved'|'rejected'
   // ── Admin profile viewer state ──
   const [profileSearch,  setProfileSearch]  = useState('')
   const [profileRole,    setProfileRole]    = useState('all')
@@ -2490,7 +2492,9 @@ function AdminDashboard({ supabase, user }) {
             id:          `profile-${p.id}`, // synthetic ID
             user_id:     p.id,
             role:        p.role,
-            status:      p.verification_status === 'pending' ? 'pending' : 'no_documents',
+            status:      p.verification_status === 'pending' ? 'pending'
+                       : p.verification_status === 'rejected' ? 'rejected'
+                       : 'unverified',   // 'unverified' = no documents at all
             submitted_at: p.created_at,
             reviewed_at:  null,
             reviewer_notes: null,
@@ -2508,7 +2512,7 @@ function AdminDashboard({ supabase, user }) {
 
         // Update pending count
         const totalPending = requestEntries.filter(r => r.status === 'pending').length
-          + noRequestEntries.filter(r => r.status !== 'approved').length
+          + noRequestEntries.filter(r => r.status === 'pending' || r.status === 'unverified').length
         setPendingVerifCount(totalPending)
       })
     }
@@ -2518,6 +2522,51 @@ function AdminDashboard({ supabase, user }) {
   }, [activeTab, supabase, loadReports, duplicates.length, flagged.length, verifQueue.length, reportQueue.length, profilesLoaded])
 
   const refreshVerifQueue = () => { setVerifQueue([]) }
+
+  // Send a custom inbox message to a user from the verification queue
+  const sendVerifReminder = async (req) => {
+    const reqId   = req.id
+    const userId  = req.user_id
+    const name    = req.profiles?.full_name || req.profiles?.email || 'there'
+    const role    = ROLE_LABELS[req.role] ?? req.role
+    const msgText = verifInboxMsg[reqId]?.trim() ||
+      `Hi ${name},\n\nThis is a message from the SportBridge team regarding your ${role} account verification.\n\nPlease log in to your dashboard and complete the verification process by submitting your documents under the "Get Verified" tab.\n\nIf you have already submitted your documents, our team will review them shortly.\n\nThank you,\nSportBridge Team`
+
+    setSendingMsg(s => ({ ...s, [reqId]: true }))
+    setError(''); setNotice('')
+    try {
+      // Find or create conversation between admin and user
+      let { data: conv } = await supabase.from('conversations')
+        .select('id')
+        .or(`and(initiator_id.eq.${user.id},recipient_id.eq.${userId}),and(initiator_id.eq.${userId},recipient_id.eq.${user.id})`)
+        .maybeSingle()
+      if (!conv) {
+        const { data: nc, error: ce } = await supabase.from('conversations').insert({
+          initiator_id: user.id, recipient_id: userId,
+          subject: 'SportBridge Account Verification',
+          last_message_at: new Date().toISOString(),
+        }).select('id').single()
+        if (ce) { setError(`Could not create conversation: ${ce.message}`); return }
+        conv = nc
+      }
+      const { error: me } = await supabase.from('messages').insert({
+        conversation_id: conv.id, sender_id: user.id, content: msgText
+      })
+      if (me) { setError(`Message failed: ${me.message}`); return }
+      await supabase.from('conversations').update({ last_message_at: new Date().toISOString() }).eq('id', conv.id)
+      // Also push a notification
+      await supabase.from('notifications').insert({
+        user_id: userId, notification_type: 'admin_message',
+        data: { message: 'You have a new message from SportBridge Admin regarding your verification.' }
+      })
+      setVerifInboxMsg(m => ({ ...m, [reqId]: '' }))
+      setNotice(`✉️ Message sent to ${name}`)
+    } catch (err) {
+      setError(err.message || 'Failed to send message.')
+    } finally {
+      setSendingMsg(s => ({ ...s, [reqId]: false }))
+    }
+  }
 
   const approveOpp = async (id) => {
     await supabase.from('opportunities').update({ status: 'open', is_fee_flagged: false }).eq('id', id)
@@ -3711,11 +3760,11 @@ function AdminDashboard({ supabase, user }) {
           {/* Status filter tabs */}
           <ul className="nav nav-pills mb-4 gap-1 flex-wrap" role="tablist">
             {[
-              ['all',           'All',           verifQueue.length],
-              ['pending',       'Pending',        verifQueue.filter(r=>r.status==='pending').length],
-              ['no_documents',  'No Documents',   verifQueue.filter(r=>r.status==='no_documents').length],
-              ['approved',      'Approved',       verifQueue.filter(r=>r.status==='approved').length],
-              ['rejected',      'Rejected',       verifQueue.filter(r=>r.status==='rejected').length],
+              ['all',        'All',          verifQueue.length],
+              ['pending',    'Pending',       verifQueue.filter(r=>r.status==='pending').length],
+              ['unverified', 'Unverified',    verifQueue.filter(r=>r.status==='unverified').length],
+              ['approved',   'Approved',      verifQueue.filter(r=>r.status==='approved').length],
+              ['rejected',   'Rejected',      verifQueue.filter(r=>r.status==='rejected').length],
             ].map(([key, label, count]) => (
               <li className="nav-item" key={key}>
                 <button
@@ -3735,8 +3784,14 @@ function AdminDashboard({ supabase, user }) {
           {verifQueue.filter(req => (verifFilter==='all'||!verifFilter) ? true : req.status===verifFilter).length === 0 ? (
             <div className="text-center py-5 text-muted">
               <i className="bi bi-patch-check fs-1 d-block mb-2" style={{ color:'#198754', opacity:.4 }} />
-              <p className="fw-semibold mb-1">{(verifFilter==='all'||!verifFilter) ? 'No requests yet.' : `No ${verifFilter} requests.`}</p>
-              <p className="small">When users submit verification documents they will appear here.</p>
+              <p className="fw-semibold mb-1">
+                {(verifFilter==='all'||!verifFilter)
+                  ? 'No requests yet.'
+                  : verifFilter === 'unverified'
+                    ? 'No unverified accounts without documents.'
+                    : `No ${verifFilter} requests.`}
+              </p>
+              <p className="small">When users register or submit verification documents they will appear here.</p>
             </div>
           ) : verifQueue
               .filter(req => (verifFilter==='all'||!verifFilter) ? true : req.status===verifFilter)
@@ -3754,17 +3809,17 @@ function AdminDashboard({ supabase, user }) {
                 const facilityPics = Array.isArray(req.facility_pictures) ? req.facility_pictures : []
                 const contracts    = Array.isArray(req.player_contracts)   ? req.player_contracts   : []
 
-                const statusColour = req.status === 'approved' ? '#198754'
-                  : req.status === 'rejected' ? '#dc3545'
-                  : req.status === 'no_documents' ? '#6c757d'
-                  : '#F5B301'
-                const statusIcon = req.status === 'approved' ? 'bi-patch-check-fill'
-                  : req.status === 'rejected' ? 'bi-x-circle-fill'
-                  : req.status === 'no_documents' ? 'bi-file-earmark-x'
+                const statusColour = req.status === 'approved'   ? '#198754'
+                  : req.status === 'rejected'   ? '#dc3545'
+                  : req.status === 'unverified' ? '#6c757d'
+                  : '#F5B301' // pending
+                const statusIcon = req.status === 'approved'   ? 'bi-patch-check-fill'
+                  : req.status === 'rejected'   ? 'bi-x-circle-fill'
+                  : req.status === 'unverified' ? 'bi-person-slash'
                   : 'bi-hourglass-split'
-                const statusLabel = req.status === 'approved' ? 'Approved'
-                  : req.status === 'rejected' ? 'Rejected'
-                  : req.status === 'no_documents' ? 'No Documents Submitted'
+                const statusLabel = req.status === 'approved'   ? 'Approved'
+                  : req.status === 'rejected'   ? 'Rejected'
+                  : req.status === 'unverified' ? 'Unverified — No Documents'
                   : 'Pending Review'
 
                 return (
@@ -3927,8 +3982,12 @@ function AdminDashboard({ supabase, user }) {
                         {req._type === 'profile_only' ? (
                           <div className="alert alert-secondary py-2 small d-flex align-items-center gap-2">
                             <i className="bi bi-person-check flex-shrink-0" />
-                            This user has not submitted verification documents yet.
-                            You can still approve them directly (e.g. verified via other means).
+                            <span>
+                              <strong>No documents submitted yet.</strong>{' '}
+                              {req.status === 'unverified'
+                                ? 'This account is unverified. Use the message box below to prompt them to upload documents.'
+                                : 'You can still approve directly (e.g. verified via other means) or message the user.'}
+                            </span>
                           </div>
                         ) : (
                           <div className="alert alert-warning py-2 small d-flex align-items-center gap-2">
@@ -3956,8 +4015,8 @@ function AdminDashboard({ supabase, user }) {
                       </div>
                     )}
 
-                    {/* ── Action area — for PENDING and NO_DOCUMENTS requests ── */}
-                    {(req.status === 'pending' || req.status === 'no_documents') && (
+                    {/* ── Action area — Approve / Reject ── */}
+                    {(req.status === 'pending' || req.status === 'unverified' || req.status === 'rejected') && (
                       <div className="px-4 pb-4 border-top pt-3" style={{ background:'rgba(0,0,0,.02)' }}>
                         <div className="fw-semibold small mb-2" style={{ color:'var(--fc-blue-700)' }}>
                           <i className="bi bi-shield-check me-1" />Admin Decision
@@ -3987,6 +4046,36 @@ function AdminDashboard({ supabase, user }) {
                         </div>
                       </div>
                     )}
+
+                    {/* ── Send Inbox Message — available on ALL cards ── */}
+                    <div className="px-4 pb-4 border-top pt-3">
+                      <div className="fw-semibold small mb-2" style={{ color:'var(--fc-blue-700)' }}>
+                        <i className="bi bi-envelope-fill me-1" />Send Inbox Message to User
+                        <span className="text-muted fw-normal ms-1">
+                          — prompt them to verify, request documents, or send any note
+                        </span>
+                      </div>
+                      <div className="mb-2">
+                        <textarea
+                          className="form-control form-control-sm" rows={3}
+                          placeholder={`Hi ${req.profiles?.full_name || 'there'},\n\nPlease log in and complete your verification under the "Get Verified" tab…`}
+                          value={verifInboxMsg[req.id] ?? ''}
+                          onChange={e => setVerifInboxMsg(m => ({ ...m, [req.id]: e.target.value }))}
+                        />
+                        <div className="text-muted mt-1" style={{ fontSize:10 }}>
+                          Leave blank to send a default verification reminder.
+                        </div>
+                      </div>
+                      <button
+                        className="btn btn-outline-primary btn-sm d-flex align-items-center gap-2"
+                        type="button"
+                        disabled={!!sendingMsg[req.id]}
+                        onClick={() => sendVerifReminder(req)}>
+                        {sendingMsg[req.id]
+                          ? <><span className="spinner-border spinner-border-sm" />Sending…</>
+                          : <><i className="bi bi-send-fill" />Send Message</>}
+                      </button>
+                    </div>
                   </div>
                 )
               })
