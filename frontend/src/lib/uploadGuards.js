@@ -276,8 +276,10 @@ export async function guardedUpload(supabase, file, bucket, pathPrefix, type, us
   }
 
   // Step 4: get public/signed URL and record
-  const url = bucket === 'private-documents'
-    ? data.path
+  // For private buckets, store the path only — signed URLs generated on demand
+  const isPrivateBucket = bucket === 'private-documents' || bucket === 'verification-docs'
+  const url = isPrivateBucket
+    ? data.path  // relative path — admin generates signed URL on demand
     : supabase.storage.from(bucket).getPublicUrl(data.path).data?.publicUrl ?? data.path
 
   const recordError = await recordUpload(supabase, { fileHash: hash, fileType: file.type, url })
