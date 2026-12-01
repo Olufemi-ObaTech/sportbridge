@@ -9,7 +9,7 @@ import RecommendWithMediaForm from './RecommendWithMediaForm.jsx'
 import TryoutForm from './TryoutForm.jsx'
 import VerifyForm, { CvOnlyForm } from './VerifyForm.jsx'
 import { blockContactInfo } from './lib/uploadGuards'
-import { FOOTBALL_POSITIONS, REGIONS, STAFF_ROLES, AGENT_TYPES, PLAYER_SPECIALISATIONS } from './lib/features'
+import { FOOTBALL_POSITIONS, REGIONS, STAFF_ROLES, AGENT_TYPES, ANALYST_SPECIALISATIONS } from './lib/features'
 import { sendNotification } from './lib/notify'
 import { generateVerificationId } from './lib/verificationId'
 // ——— constants ————————————————————————————————————————————————————————————————
@@ -358,20 +358,64 @@ function SignedDocLink({ label, path, icon, supabase, compact = false }) {
   const [loading, setLoading] = useState(false)
   const [error,   setError]   = useState(false)
 
-  // Clean a corrupted path: remove duplicated UUID/segment sequences
+  // Clean a corrupted path using multiple strategies
   const cleanPath = (rawPath) => {
     if (!rawPath) return null
     if (rawPath.startsWith('http')) return rawPath
-    // UUID pattern
-    const uuidRe = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi
-    const segments = rawPath.split('/')
-    // Remove consecutive duplicate segments
-    const cleaned = []
+
+    const segments = rawPath.split('/').filter(Boolean)
+
+    // Strategy 1: Remove consecutive duplicate segments
+    const deduped = []
     for (const seg of segments) {
-      if (!seg) continue
-      if (cleaned[cleaned.length - 1] !== seg) cleaned.push(seg)
+      if (deduped[deduped.length - 1] !== seg) deduped.push(seg)
     }
-    return cleaned.join('/')
+
+    // Strategy 2: If path is doubled (second half = first half), take first half
+    // e.g. a/b/c/a/b/c -> a/b/c
+    const half = Math.floor(deduped.length / 2)
+    const firstHalf  = deduped.slice(0, half).join('/')
+    const secondHalf = deduped.slice(half).join('/')
+    if (firstHalf === secondHalf && half > 0) return firstHalf
+
+    // Strategy 3: Extract UUID + filename pattern
+    // Find the last UUID and take everything from first UUID to end
+    const uuidRe = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i
+    const firstUuidIdx = segments.findIndex(s => uuidRe.test(s))
+    if (firstUuidIdx >= 0) {
+      // Find the filename (last segment with an extension)
+      const filename = [...segments].reverse().find(s => s.includes('.'))
+      if (filename) {
+        // Find meaningful middle segments (not UUIDs)
+        const midSegs = segments.filter(s => !uuidRe.test(s))
+        if (midSegs.length > 0) {
+          return `${segments[firstUuidIdx]}/${midSegs[0]}/${filename}`
+        }
+        return `${segments[firstUuidIdx]}/${filename}`
+      }
+    }
+
+    return deduped.join('/')
+  }
+
+  // Generate all path variants to try
+  const getPathVariants = (rawPath) => {
+    if (!rawPath) return []
+    if (rawPath.startsWith('http')) return [rawPath]
+
+    const variants = new Set()
+    const cleaned = cleanPath(rawPath)
+    if (cleaned) variants.add(cleaned)
+    variants.add(rawPath)
+
+    // Also try: just userId/filename (simplest path)
+    const segments = rawPath.split('/').filter(Boolean)
+    const uuidRe = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i
+    const firstUuid = segments.find(s => uuidRe.test(s))
+    const filename = [...segments].reverse().find(s => s.includes('.'))
+    if (firstUuid && filename) variants.add(`${firstUuid}/${filename}`)
+
+    return [...variants]
   }
 
   const getUrl = async () => {
@@ -383,30 +427,20 @@ function SignedDocLink({ label, path, icon, supabase, compact = false }) {
       setUrl(path); window.open(path, '_blank', 'noopener,noreferrer'); setLoading(false); return
     }
 
-    // Try cleaned path first, then original
-    const pathsToTry = [cleanPath(path), path].filter(Boolean)
-    for (const tryPath of pathsToTry) {
-      const { data, error: err } = await supabase.storage
-        .from('private-documents')
-        .createSignedUrl(tryPath, 3600)
-      if (!err && data?.signedUrl) {
-        setUrl(data.signedUrl)
-        window.open(data.signedUrl, '_blank', 'noopener,noreferrer')
-        setLoading(false)
-        return
-      }
-    }
+    const variants = getPathVariants(path)
+    const buckets  = ['verification-docs', 'private-documents', 'public-media']
 
-    // If both fail, try public-media bucket (some docs stored there)
-    for (const tryPath of pathsToTry) {
-      const { data } = await supabase.storage
-        .from('public-media')
-        .createSignedUrl(tryPath, 3600)
-      if (data?.signedUrl) {
-        setUrl(data.signedUrl)
-        window.open(data.signedUrl, '_blank', 'noopener,noreferrer')
-        setLoading(false)
-        return
+    for (const bucket of buckets) {
+      for (const tryPath of variants) {
+        const { data, error: err } = await supabase.storage
+          .from(bucket)
+          .createSignedUrl(tryPath, 3600)
+        if (!err && data?.signedUrl) {
+          setUrl(data.signedUrl)
+          window.open(data.signedUrl, '_blank', 'noopener,noreferrer')
+          setLoading(false)
+          return
+        }
       }
     }
 
@@ -456,12 +490,15 @@ function SignedImageThumb({ path, supabase, label }) {
   useEffect(() => {
     if (!path) { setLoading(false); return }
     if (path.startsWith('http')) { setImgUrl(path); setLoading(false); return }
-    supabase.storage.from('private-documents').createSignedUrl(path, 3600)
-      .then(({ data, error: err }) => {
-        setLoading(false)
-        if (err || !data?.signedUrl) { setError(true); return }
-        setImgUrl(data.signedUrl)
-      })
+
+    const tryBuckets = async () => {
+      for (const bucket of ['verification-docs', 'private-documents', 'public-media']) {
+        const { data, error: err } = await supabase.storage.from(bucket).createSignedUrl(path, 3600)
+        if (!err && data?.signedUrl) { setImgUrl(data.signedUrl); setLoading(false); return }
+      }
+      setError(true); setLoading(false)
+    }
+    tryBuckets()
   }, [path, supabase])
 
   if (loading) return (
@@ -1335,7 +1372,7 @@ function AgentDashboard({ supabase, user, profile }) {
   useEffect(() => {
     let alive = true
     Promise.all([
-      supabase.from('agent_profiles').select('id, agency_name, sport, nationality, gender, experience_years, regions, about, achievements, linkedin, is_public, facebook_url, instagram_url, twitter_url, youtube_url, tiktok_url, website_url').eq('user_id', user.id).maybeSingle(),
+      supabase.from('agent_profiles').select('id, agency_name, agent_type, sport, nationality, gender, experience_years, regions, about, achievements, linkedin, is_public, facebook_url, instagram_url, twitter_url, youtube_url, tiktok_url, website_url').eq('user_id', user.id).maybeSingle(),
       supabase.from('watchlists').select('id', { count: 'exact', head: true }).eq('owner_id', user.id),
     ]).then(([{ data: a, error: ae }, { count, error: we }]) => {
       if (!alive) return
@@ -1411,6 +1448,7 @@ function AgentDashboard({ supabase, user, profile }) {
 
   return (
     <>
+      <CompletenessBar score={completenessScore(profile, { ...draft, bio: draft?.about })} />
       {/* Verification Status Card */}
       <VerificationStatusCard profile={profile} user={user} />
       <div className="row g-3 mb-4">
@@ -1597,6 +1635,8 @@ function AcademyDashboard({ supabase, user, profile }) {
           youtube_url:  a.youtube_url   ?? '',
           tiktok_url:   a.tiktok_url    ?? '',
           website_url:  a.website_url   ?? '',
+          leagues:      Array.isArray(a.leagues) ? a.leagues.join(', ') : '',
+          languages:    Array.isArray(a.languages) ? a.languages.join(', ') : '',
         })
         setLoading(false)
       })
@@ -1643,7 +1683,7 @@ function AcademyDashboard({ supabase, user, profile }) {
     if (club) {
       const { error: ce } = await supabase.from('clubs').update({ name: draft.club_name.trim() || profile.full_name, about: draft.about.trim() || null, website: draft.website_url?.trim() || null, sports: draft.sports, updated_at: new Date().toISOString() }).eq('id', club.id)
       if (ce) { setError(ce.message); setSaving(false); return }
-    }    const apPayload = { user_id: user.id, sports: draft.sports, country: draft.country || null, state: draft.state.trim() || null, address: draft.address.trim() || null, phone: draft.phone.trim() || null, year_founded: draft.year_founded ? Number(draft.year_founded) : null, linkedin: draft.linkedin.trim() || null, facebook_url: draft.facebook_url?.trim()||null, instagram_url: draft.instagram_url?.trim()||null, twitter_url: draft.twitter_url?.trim()||null, youtube_url: draft.youtube_url?.trim()||null, tiktok_url: draft.tiktok_url?.trim()||null, website_url: draft.website_url?.trim()||null, updated_at: new Date().toISOString() }
+    }    const apPayload = { user_id: user.id, sports: draft.sports, country: draft.country || null, state: draft.state.trim() || null, address: draft.address.trim() || null, phone: draft.phone.trim() || null, year_founded: draft.year_founded ? Number(draft.year_founded) : null, linkedin: draft.linkedin.trim() || null, facebook_url: draft.facebook_url?.trim()||null, instagram_url: draft.instagram_url?.trim()||null, twitter_url: draft.twitter_url?.trim()||null, youtube_url: draft.youtube_url?.trim()||null, tiktok_url: draft.tiktok_url?.trim()||null, website_url: draft.website_url?.trim()||null, leagues: draft.leagues ? draft.leagues.split(',').map(l=>l.trim()).filter(Boolean) : [], languages: draft.languages ? draft.languages.split(',').map(l=>l.trim()).filter(Boolean) : [], updated_at: new Date().toISOString() }
     const q = academy ? supabase.from('academy_profiles').update(apPayload).eq('id', academy.id) : supabase.from('academy_profiles').insert(apPayload)
     const { data, error: ae } = await q.select().single()
     setSaving(false)
@@ -1748,6 +1788,12 @@ function AcademyDashboard({ supabase, user, profile }) {
               <Field label="About the club / academy" col="col-12">
                 <textarea className="form-control" rows={4} value={draft.about} onChange={upd('about')} />
                 {blockContactInfo(draft.about) && <div className="small text-danger mt-1">{blockContactInfo(draft.about)}</div>}
+              </Field>
+              <Field label="Leagues / Competitions (comma-separated)" col="col-12 col-md-6">
+                <input className="form-control" value={draft.leagues} onChange={upd('leagues')} placeholder="e.g. NPFL, FA Cup, Lagos League" />
+              </Field>
+              <Field label="Languages spoken (comma-separated)" col="col-12 col-md-6">
+                <input className="form-control" value={draft.languages} onChange={upd('languages')} placeholder="e.g. English, Yoruba, French" />
               </Field>
             </FormRow>
           </SectionCard>
@@ -1947,11 +1993,6 @@ function SportsAnalystDashboard({ supabase, user, profile }) {
 
   if (loading) return <div className="py-5 text-center text-muted"><span className="spinner-border spinner-border-sm me-2" />Loading…</div>
 
-  const ANALYST_ROLES = [
-    'Performance Analyst','Video Analyst','Data Analyst','Recruitment Analyst',
-    'Tactical Analyst','Opposition Analyst','Head of Analysis',
-  ]
-
   return (
     <>
       <CompletenessBar score={completenessScore(profile, draft)} />
@@ -2006,7 +2047,7 @@ function SportsAnalystDashboard({ supabase, user, profile }) {
               <Field label="Specialisation">
                 <select className="form-select" value={draft.specialisation} onChange={upd('specialisation')}>
                   <option value="">— Select —</option>
-                  {ANALYST_ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
+                  {ANALYST_SPECIALISATIONS.map((r) => <option key={r} value={r}>{r}</option>)}
                 </select>
               </Field>
               <Field label="Years of experience"><input className="form-control" type="number" min="0" max="60" value={draft.experience_years} onChange={upd('experience_years')} /></Field>
@@ -2427,7 +2468,7 @@ function AdminDashboard({ supabase, user }) {
     }
   }, [activeTab, supabase, loadReports, duplicates.length, flagged.length, verifQueue.length, reportQueue.length, profilesLoaded])
 
-  const refreshVerifQueue = () => { setVerifQueue([]); }
+  const refreshVerifQueue = () => { setVerifQueue([]) }
 
   const approveOpp = async (id) => {
     await supabase.from('opportunities').update({ status: 'open', is_fee_flagged: false }).eq('id', id)
@@ -3645,20 +3686,6 @@ function AdminDashboard({ supabase, user }) {
           ) : verifQueue
               .filter(req => (verifFilter==='all'||!verifFilter) ? true : req.status===verifFilter)
               .map(req => {
-                // Helper: resolve a storage path to a viewable URL
-                // Paths are stored as relative paths in private-documents bucket
-                // We generate signed URLs (1 hour) for secure admin access
-                const resolveDocUrl = async (path) => {
-                  if (!path) return null
-                  // If already a full URL (http/https), use directly
-                  if (path.startsWith('http')) return path
-                  // Otherwise generate a signed URL from private-documents bucket
-                  const { data } = await supabase.storage
-                    .from('private-documents')
-                    .createSignedUrl(path, 3600)
-                  return data?.signedUrl || null
-                }
-
                 // Collect all document paths for this request
                 const docs = [
                   { label: 'ID Document / NIN Selfie',    path: req.id_document_path || req.nin_selfie_path, icon: 'bi-person-badge' },

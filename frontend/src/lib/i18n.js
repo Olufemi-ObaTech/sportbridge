@@ -1369,3 +1369,51 @@ export function observeLocalization(root, language) {
   ['Pending',                       'En attente',                        'Pendente',                        'معلّق',                              'Pendiente'],
   ['Approved',                      'Approuvé',                          'Aprovado',                        'موافق عليه',                        'Aprobado'],
 ].forEach(([en, fr, pt, ar, es]) => { catalog[en] = { fr, pt, ar, es } })
+
+// ── Agent sub-roles + storage ──
+;[
+  ['Agent / Scout type',              'Type agent / scout',                'Tipo de agente / scout',           'نوع الوكيل / المكتشف',              'Tipo de agente / scout'],
+  ['Licensed FIFA Agent',             'Agent FIFA agréé',                  'Agente FIFA licenciado',           'وكيل فيفا مرخّص',                   'Agente FIFA licenciado'],
+  ['Licensed National Agent',         'Agent national agréé',              'Agente nacional licenciado',       'وكيل وطني مرخّص',                   'Agente nacional licenciado'],
+  ['Unlicensed Scout',                'Scout non agréé',                   'Scout não licenciado',             'مكتشف غير مرخّص',                   'Scout sin licencia'],
+  ['Club Scout',                      'Scout de club',                     'Scout de clube',                   'مكتشف النادي',                      'Scout de club'],
+  ['Regional Scout',                  'Scout régional',                    'Scout regional',                   'مكتشف إقليمي',                      'Scout regional'],
+  ['International Scout',             'Scout international',               'Scout internacional',              'مكتشف دولي',                        'Scout internacional'],
+  ['Chief Scout',                     'Chef scout',                        'Chefe de scouting',                'رئيس المكتشفين',                    'Jefe de scouting'],
+  ['Agent & Scout',                   'Agent & Scout',                     'Agente e Scout',                   'وكيل ومكتشف',                       'Agente y Scout'],
+  ['Player Intermediary',             'Intermédiaire joueur',              'Intermediário de jogador',         'وسيط اللاعب',                       'Intermediario de jugador'],
+  ['Club Intermediary',               'Intermédiaire club',                'Intermediário de clube',           'وسيط النادي',                       'Intermediario de club'],
+  ['Click to open securely (1-hour link)', 'Cliquer pour ouvrir sécurisément', 'Clique para abrir com segurança', 'انقر للفتح بأمان (رابط ساعة واحدة)', 'Haz clic para abrir de forma segura'],
+  ['⚠️ Could not load — check storage access', '⚠️ Impossible de charger — vérifiez l\'accès', '⚠️ Não foi possível carregar', '⚠️ تعذّر التحميل — تحقق من الوصول', '⚠️ No se pudo cargar'],
+  ['Licence / FA Letter',             'Licence / Lettre FA',               'Licença / Carta FA',               'الرخصة / خطاب الاتحاد',             'Licencia / Carta FA'],
+  ['Agent / Coach Passport',          'Passeport agent / entraîneur',      'Passaporte do agente / treinador', 'جواز سفر الوكيل / المدرب',           'Pasaporte del agente / entrenador'],
+].forEach(([en, fr, pt, ar, es]) => { catalog[en] = { fr, pt, ar, es } })
+
+// ── Academy dashboard + analyst specialisations + storage ──
+;[
+  // Academy form fields
+  ['Leagues / Competitions (comma-separated)', 'Ligues / Compétitions (séparées par virgule)', 'Ligas / Competições (separadas por vírgula)', 'الدوريات / المسابقات (مفصولة بفاصلة)', 'Ligas / Competiciones (separadas por comas)'],
+  ['Languages spoken (comma-separated)',       'Langues parlées (séparées par virgule)',         'Idiomas falados (separados por vírgula)',      'اللغات المتحدثة (مفصولة بفاصلة)',    'Idiomas hablados (separados por comas)'],
+
+  // Analyst specialisations (from ANALYST_SPECIALISATIONS in features.js)
+  ['Performance Analyst',       'Analyste de performance',        'Analista de desempenho',        'محلل الأداء',               'Analista de rendimiento'],
+  ['Video Analyst',             'Analyste vidéo',                 'Analista de vídeo',             'محلل الفيديو',              'Analista de vídeo'],
+  ['Data Analyst',              'Analyste de données',            'Analista de dados',             'محلل البيانات',             'Analista de datos'],
+  ['Tactical Analyst',          'Analyste tactique',              'Analista tático',               'محلل تكتيكي',               'Analista táctico'],
+  ['Opposition Analyst',        'Analyste adversaire',            'Analista de adversários',       'محلل المنافسين',            'Analista de oposición'],
+  ['Head of Analysis',          'Responsable analyse',            'Chefe de análise',              'رئيس قسم التحليل',          'Jefe de análisis'],
+  ['Sports Scientist (Analytics)', 'Scientifique du sport (analytique)', 'Cientista desportivo (analítica)', 'عالم رياضي (تحليلات)', 'Científico deportivo (analítica)'],
+  ['Biomechanics Analyst',      'Analyste biomécanique',          'Analista de biomecânica',       'محلل الحركة البيوميكانيكية','Analista de biomecánica'],
+
+  // Document storage strings
+  ['Could not load — check storage access', 'Impossible de charger — vérifiez l\'accès', 'Não foi possível carregar — verifique o acesso', 'تعذّر التحميل — تحقق من الوصول', 'No se pudo cargar — verifica el acceso'],
+  ['Signed URL ready — click again to open', 'URL signée prête — cliquez pour ouvrir', 'URL assinada pronta — clique para abrir', 'الرابط جاهز — انقر مرة أخرى للفتح', 'URL firmada lista — haz clic para abrir'],
+  ['Could not load document — storage access denied', 'Impossible de charger le document — accès refusé', 'Não foi possível carregar o documento', 'تعذّر تحميل المستند — رُفض الوصول', 'No se pudo cargar el documento — acceso denegado'],
+
+  // Player search errors
+  ['Player search is blocked by Supabase permissions.', 'La recherche de joueurs est bloquée par les permissions Supabase.', 'A pesquisa de jogadores está bloqueada pelas permissões Supabase.', 'بحث اللاعبين محظور بسبب صلاحيات Supabase.', 'La búsqueda de jugadores está bloqueada por los permisos de Supabase.'],
+  ['Showing verified players only', 'Affichage des joueurs vérifiés uniquement', 'Mostrar apenas jogadores verificados', 'عرض اللاعبين الموثّقين فقط', 'Mostrando solo jugadores verificados'],
+
+  // Profile completeness
+  ['Complete your profile to increase visibility to clubs and agents.', 'Complétez votre profil pour augmenter votre visibilité.', 'Complete o seu perfil para aumentar a visibilidade.', 'أكمل ملفك لزيادة ظهورك للأندية والوكلاء.', 'Completa tu perfil para aumentar la visibilidad ante clubes y agentes.'],
+].forEach(([en, fr, pt, ar, es]) => { catalog[en] = { fr, pt, ar, es } })

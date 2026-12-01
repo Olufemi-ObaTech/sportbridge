@@ -124,16 +124,16 @@ function PlayerVerifyForm({ supabase, user, onDone }) {
     setSaving(true); setError('')
 
     const idPath = `verification/${idType === 'nin' ? 'selfie' : 'passport'}/${user.id}/`
-    const idRes = await guardedUpload(supabase, idDoc.file, 'private-documents', idPath, 'image', user.id, 0)
+    const idRes = await guardedUpload(supabase, idDoc.file, 'verification-docs', idPath, 'image', user.id, 0)
     if (!idRes.ok) { setError(idRes.error); setSaving(false); return }
 
-    const letRes = await guardedUpload(supabase, letter.file, 'private-documents', `verification/release/${user.id}/`, 'cv', user.id, 0)
+    const letRes = await guardedUpload(supabase, letter.file, 'verification-docs', `verification/release/${user.id}/`, 'cv', user.id, 0)
     if (!letRes.ok) { setError(letRes.error); setSaving(false); return }
 
     let cvUrl = null
     let cvProfileWarning = ''
     if (cv?.file) {
-      const cvRes = await guardedUpload(supabase, cv.file, 'private-documents', `cv/${user.id}/`, 'cv', user.id, 0)
+      const cvRes = await guardedUpload(supabase, cv.file, 'verification-docs', `cv/${user.id}/`, 'cv', user.id, 0)
       if (!cvRes.ok) { setError(cvRes.error); setSaving(false); return }
       cvUrl = cvRes.url
       // Fetch the actual players.id (FK to players, NOT profiles)
@@ -279,7 +279,7 @@ function AcademyVerifyForm({ supabase, user, onDone }) {
 
     setSaving(true); setError('')
 
-    const cacRes = await guardedUpload(supabase, cac.file, 'private-documents', `verification/cac/${user.id}/`, 'cv', user.id, 0)
+    const cacRes = await guardedUpload(supabase, cac.file, 'verification-docs', `verification/cac/${user.id}/`, 'cv', user.id, 0)
     if (!cacRes.ok) { setError(cacRes.error); setSaving(false); return }
 
     const picUrls = []
@@ -293,14 +293,14 @@ function AcademyVerifyForm({ supabase, user, onDone }) {
     const contractUrls = []
     for (const con of contracts) {
       if (!con.file) continue
-      const r = await guardedUpload(supabase, con.file, 'private-documents', `verification/contracts/${user.id}/`, 'cv', user.id, contractUrls.length)
+      const r = await guardedUpload(supabase, con.file, 'verification-docs', `verification/contracts/${user.id}/`, 'cv', user.id, contractUrls.length)
       if (!r.ok) { setError(r.error); setSaving(false); return }
       contractUrls.push(r.url)
     }
 
     let cvUrl = null
     if (cv?.file) {
-      const cvRes = await guardedUpload(supabase, cv.file, 'private-documents', `cv/${user.id}/`, 'cv', user.id, 0)
+      const cvRes = await guardedUpload(supabase, cv.file, 'verification-docs', `cv/${user.id}/`, 'cv', user.id, 0)
       if (!cvRes.ok) { setError(cvRes.error); setSaving(false); return }
       cvUrl = cvRes.url
     }
@@ -450,21 +450,21 @@ function AgentVerifyForm({ supabase, user, onDone }) {
 
     let passportUrl = null
     if (passport?.file) {
-      const r = await guardedUpload(supabase, passport.file, 'private-documents', `verification/agent-passport/${user.id}/`, 'image', user.id, 0)
+      const r = await guardedUpload(supabase, passport.file, 'verification-docs', `verification/agent-passport/${user.id}/`, 'image', user.id, 0)
       if (!r.ok) { setError(r.error); setSaving(false); return }
       passportUrl = r.url
     }
 
     let faLetterUrl = null
     if (faLetter?.file) {
-      const r = await guardedUpload(supabase, faLetter.file, 'private-documents', `verification/agent-fa/${user.id}/`, 'cv', user.id, 0)
+      const r = await guardedUpload(supabase, faLetter.file, 'verification-docs', `verification/agent-fa/${user.id}/`, 'cv', user.id, 0)
       if (!r.ok) { setError(r.error); setSaving(false); return }
       faLetterUrl = r.url
     }
 
     let cvUrl = null
     if (cv?.file) {
-      const cvRes = await guardedUpload(supabase, cv.file, 'private-documents', `cv/${user.id}/`, 'cv', user.id, 0)
+      const cvRes = await guardedUpload(supabase, cv.file, 'verification-docs', `cv/${user.id}/`, 'cv', user.id, 0)
       if (!cvRes.ok) { setError(cvRes.error); setSaving(false); return }
       cvUrl = cvRes.url
     }
@@ -584,21 +584,21 @@ function CoachVerifyForm({ supabase, user, onDone, role = 'coach' }) {
 
     let passportUrl = null
     if (passport?.file) {
-      const r = await guardedUpload(supabase, passport.file, 'private-documents', `verification/coach-passport/${user.id}/`, 'image', user.id, 0)
+      const r = await guardedUpload(supabase, passport.file, 'verification-docs', `verification/coach-passport/${user.id}/`, 'image', user.id, 0)
       if (!r.ok) { setError(r.error); setSaving(false); return }
       passportUrl = r.url
     }
 
     let faLetterUrl = null
     if (faLetter?.file) {
-      const r = await guardedUpload(supabase, faLetter.file, 'private-documents', `verification/coach-fa/${user.id}/`, 'cv', user.id, 0)
+      const r = await guardedUpload(supabase, faLetter.file, 'verification-docs', `verification/coach-fa/${user.id}/`, 'cv', user.id, 0)
       if (!r.ok) { setError(r.error); setSaving(false); return }
       faLetterUrl = r.url
     }
 
     let cvUrl = null
     if (cv?.file) {
-      const cvRes = await guardedUpload(supabase, cv.file, 'private-documents', `cv/${user.id}/`, 'cv', user.id, 0)
+      const cvRes = await guardedUpload(supabase, cv.file, 'verification-docs', `cv/${user.id}/`, 'cv', user.id, 0)
       if (!cvRes.ok) { setError(cvRes.error); setSaving(false); return }
       cvUrl = cvRes.url
     }
