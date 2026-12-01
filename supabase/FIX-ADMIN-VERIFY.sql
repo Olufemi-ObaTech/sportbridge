@@ -55,9 +55,9 @@ DROP POLICY IF EXISTS "profiles_update"  ON public.profiles;
 DROP POLICY IF EXISTS "profiles_delete"  ON public.profiles;
 DROP POLICY IF EXISTS "profiles_admin"   ON public.profiles;
 
--- SELECT: own row always, or active profiles
+-- SELECT: own row always, active profiles, OR admin can see all
 CREATE POLICY "profiles_select" ON public.profiles
-  FOR SELECT USING (auth.uid() = id OR status = 'active');
+  FOR SELECT USING (auth.uid() = id OR status = 'active' OR public.is_admin());
 
 -- INSERT: own row
 CREATE POLICY "profiles_insert" ON public.profiles

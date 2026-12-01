@@ -2460,11 +2460,11 @@ function AdminDashboard({ supabase, user }) {
           .select('id, email, full_name, role, verification_status, avatar_path, created_at, sport, status')
           .in('verification_status', ['unverified', 'pending', 'rejected'])
           .neq('role', 'super_admin')
-          .eq('status', 'active')
           .order('created_at', { ascending: false })
           .limit(300),
-      ]).then(async ([{ data: reqs, error: rErr }, { data: unverifiedProfs }]) => {
+      ]).then(async ([{ data: reqs, error: rErr }, { data: unverifiedProfs, error: profErr }]) => {
         if (rErr) { setError(`Verification queue error: ${rErr.message}`); return }
+        if (profErr) console.warn('Profiles fetch (non-fatal):', profErr.message)
 
         // Build a set of user_ids that already have a verification_request
         const reqUserIds = new Set((reqs ?? []).map(r => r.user_id))
