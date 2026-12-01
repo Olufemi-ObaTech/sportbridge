@@ -2439,29 +2439,78 @@ function AdminDashboard({ supabase, user }) {
         .then(({ data }) => setFlagged(data ?? []))
     }
     if (activeTab === 'verification' && verifQueue.length === 0) {
-      // Fetch ALL verification requests (pending + reviewed) — admin needs to review all
-      supabase.from('verification_requests')
-        .select(`id, user_id, role, nin_number, passport_number, status, submitted_at,
-                 reviewed_at, reviewer_notes,
-                 id_document_path, nin_selfie_path, release_letter_path, cv_path,
-                 cac_document_path, facility_pictures, player_contracts,
-                 agent_passport_path, coach_passport_path, license_path,
-                 fifa_agent_id, fa_verification_body, coach_fa_body,
-                 company_reg_number, official_email`)
-        .order('submitted_at', { ascending: false })
-        .limit(200)
-        .then(async ({ data: reqs, error: rErr }) => {
-          if (rErr) { setError(`Verification queue error: ${rErr.message}`); return }
-          if (!reqs?.length) { setVerifQueue([]); return }
-          const uids = [...new Set(reqs.map(r => r.user_id).filter(Boolean))]
+      // Fetch ALL verification requests + ALL unverified profiles without a request
+      // so admin can approve ANY user directly from the queue
+      Promise.all([
+        // 1. All verification_requests (submitted documents)
+        supabase.from('verification_requests')
+          .select(`id, user_id, role, nin_number, passport_number, status, submitted_at,
+                   reviewed_at, reviewer_notes,
+                   id_document_path, nin_selfie_path, release_letter_path, cv_path,
+                   cac_document_path, facility_pictures, player_contracts,
+                   agent_passport_path, coach_passport_path, license_path,
+                   fifa_agent_id, fa_verification_body, coach_fa_body,
+                   company_reg_number, official_email`)
+          .order('submitted_at', { ascending: false })
+          .limit(200),
+        // 2. ALL profiles that are unverified or pending (no documents required)
+        supabase.from('profiles')
+          .select('id, email, full_name, role, verification_status, avatar_path, created_at, sport, status')
+          .in('verification_status', ['unverified', 'pending', 'rejected'])
+          .neq('role', 'super_admin')
+          .eq('status', 'active')
+          .order('created_at', { ascending: false })
+          .limit(300),
+      ]).then(async ([{ data: reqs, error: rErr }, { data: unverifiedProfs }]) => {
+        if (rErr) { setError(`Verification queue error: ${rErr.message}`); return }
+
+        // Build a set of user_ids that already have a verification_request
+        const reqUserIds = new Set((reqs ?? []).map(r => r.user_id))
+
+        // Fetch profiles for verification_requests
+        const reqUids = [...reqUserIds].filter(Boolean)
+        let profMap = {}
+        if (reqUids.length > 0) {
           const { data: profRows } = await supabase.from('profiles')
-            .select('id, email, full_name, verification_status, avatar_path').in('id', uids)
-          const profMap = Object.fromEntries((profRows ?? []).map(p => [p.id, p]))
-          setVerifQueue(reqs.map(r => ({
-            ...r,
-            profiles: profMap[r.user_id] ?? { email: r.user_id, full_name: 'Unknown' }
-          })))
-        })
+            .select('id, email, full_name, verification_status, avatar_path').in('id', reqUids)
+          profMap = Object.fromEntries((profRows ?? []).map(p => [p.id, p]))
+        }
+
+        // Build queue entries from real requests
+        const requestEntries = (reqs ?? []).map(r => ({
+          ...r,
+          _type: 'request', // has submitted documents
+          profiles: profMap[r.user_id] ?? { email: r.user_id, full_name: 'Unknown' }
+        }))
+
+        // Build synthetic entries for unverified profiles WITH NO request
+        const noRequestEntries = (unverifiedProfs ?? [])
+          .filter(p => !reqUserIds.has(p.id))
+          .map(p => ({
+            id:          `profile-${p.id}`, // synthetic ID
+            user_id:     p.id,
+            role:        p.role,
+            status:      p.verification_status === 'pending' ? 'pending' : 'no_documents',
+            submitted_at: p.created_at,
+            reviewed_at:  null,
+            reviewer_notes: null,
+            _type: 'profile_only', // no documents submitted
+            profiles: p,
+            // No document paths
+            id_document_path: null, nin_selfie_path: null, release_letter_path: null,
+            cv_path: null, cac_document_path: null, facility_pictures: [],
+            player_contracts: [], agent_passport_path: null, coach_passport_path: null,
+            license_path: null, fifa_agent_id: null, fa_verification_body: null,
+          }))
+
+        // Merge: real requests first, then profiles without requests
+        setVerifQueue([...requestEntries, ...noRequestEntries])
+
+        // Update pending count
+        const totalPending = requestEntries.filter(r => r.status === 'pending').length
+          + noRequestEntries.filter(r => r.status !== 'approved').length
+        setPendingVerifCount(totalPending)
+      })
     }
     if (activeTab === 'reports' && reportQueue.length === 0) {
       loadReports()
@@ -2482,11 +2531,14 @@ function AdminDashboard({ supabase, user }) {
   const approveVerif = async (req) => {
     setSaving(true); setError(''); setNotice('')
     const note = verifNote[req.id] ?? ''
-    // 1. Mark request approved
-    await supabase.from('verification_requests').update({
-      status: 'approved', reviewer_id: user.id,
-      reviewer_notes: note, reviewed_at: new Date().toISOString()
-    }).eq('id', req.id)
+
+    // If this is a real verification_request, mark it approved
+    if (req._type !== 'profile_only') {
+      await supabase.from('verification_requests').update({
+        status: 'approved', reviewer_id: user.id,
+        reviewer_notes: note, reviewed_at: new Date().toISOString()
+      }).eq('id', req.id)
+    }
     // 2. Set profile as verified
     await supabase.from('profiles').update({
       verification_status: 'verified', updated_at: new Date().toISOString()
@@ -2540,11 +2592,13 @@ function AdminDashboard({ supabase, user }) {
   const rejectVerif = async (req) => {
     setSaving(true); setError(''); setNotice('')
     const note = verifNote[req.id] ?? 'Your documents could not be verified at this time.'
-    // 1. Mark request rejected
-    await supabase.from('verification_requests').update({
-      status: 'rejected', reviewer_id: user.id,
-      reviewer_notes: note, reviewed_at: new Date().toISOString()
-    }).eq('id', req.id)
+    // 1. Mark request rejected (skip for profile-only synthetic entries — no row exists)
+    if (req._type !== 'profile_only') {
+      await supabase.from('verification_requests').update({
+        status: 'rejected', reviewer_id: user.id,
+        reviewer_notes: note, reviewed_at: new Date().toISOString()
+      }).eq('id', req.id)
+    }
     // 2. Set profile status
     await supabase.from('profiles').update({
       verification_status: 'rejected', updated_at: new Date().toISOString()
@@ -2780,7 +2834,7 @@ function AdminDashboard({ supabase, user }) {
       {pendingVerif > 0 && (
         <div className="alert alert-danger d-flex align-items-center gap-3 mb-4 fw-semibold" role="alert">
           <i className="bi bi-bell-fill fs-5 flex-shrink-0" />
-          <span>{pendingVerif} verification request{pendingVerif > 1 ? 's' : ''} pending your review</span>
+          <span>{pendingVerif} account{pendingVerif > 1 ? 's' : ''} pending verification review</span>
           <button className="btn btn-sm btn-danger ms-auto" type="button" onClick={() => setActiveTab('verification')}>
             Review now
           </button>
@@ -3657,10 +3711,11 @@ function AdminDashboard({ supabase, user }) {
           {/* Status filter tabs */}
           <ul className="nav nav-pills mb-4 gap-1 flex-wrap" role="tablist">
             {[
-              ['all',      'All requests',  verifQueue.length],
-              ['pending',  'Pending',       verifQueue.filter(r=>r.status==='pending').length],
-              ['approved', 'Approved',      verifQueue.filter(r=>r.status==='approved').length],
-              ['rejected', 'Rejected',      verifQueue.filter(r=>r.status==='rejected').length],
+              ['all',           'All',           verifQueue.length],
+              ['pending',       'Pending',        verifQueue.filter(r=>r.status==='pending').length],
+              ['no_documents',  'No Documents',   verifQueue.filter(r=>r.status==='no_documents').length],
+              ['approved',      'Approved',       verifQueue.filter(r=>r.status==='approved').length],
+              ['rejected',      'Rejected',       verifQueue.filter(r=>r.status==='rejected').length],
             ].map(([key, label, count]) => (
               <li className="nav-item" key={key}>
                 <button
@@ -3701,10 +3756,16 @@ function AdminDashboard({ supabase, user }) {
 
                 const statusColour = req.status === 'approved' ? '#198754'
                   : req.status === 'rejected' ? '#dc3545'
+                  : req.status === 'no_documents' ? '#6c757d'
                   : '#F5B301'
                 const statusIcon = req.status === 'approved' ? 'bi-patch-check-fill'
                   : req.status === 'rejected' ? 'bi-x-circle-fill'
+                  : req.status === 'no_documents' ? 'bi-file-earmark-x'
                   : 'bi-hourglass-split'
+                const statusLabel = req.status === 'approved' ? 'Approved'
+                  : req.status === 'rejected' ? 'Rejected'
+                  : req.status === 'no_documents' ? 'No Documents Submitted'
+                  : 'Pending Review'
 
                 return (
                   <div key={req.id} className="card mb-4"
@@ -3743,7 +3804,7 @@ function AdminDashboard({ supabase, user }) {
                         <span className="badge px-3 py-2 d-flex align-items-center gap-1"
                           style={{ background: statusColour + '18', color: statusColour, border: `1px solid ${statusColour}44`, fontSize: 12 }}>
                           <i className={`bi ${statusIcon}`} />
-                          {req.status === 'approved' ? 'Approved' : req.status === 'rejected' ? 'Rejected' : 'Pending Review'}
+                          {statusLabel}
                         </span>
                       </div>
 
@@ -3863,10 +3924,18 @@ function AdminDashboard({ supabase, user }) {
                     {/* No documents uploaded */}
                     {docs.length === 0 && facilityPics.length === 0 && contracts.length === 0 && (
                       <div className="px-4 pb-3">
-                        <div className="alert alert-warning py-2 small d-flex align-items-center gap-2">
-                          <i className="bi bi-exclamation-triangle-fill" />
-                          No documents uploaded with this request. Contact the user before approving.
-                        </div>
+                        {req._type === 'profile_only' ? (
+                          <div className="alert alert-secondary py-2 small d-flex align-items-center gap-2">
+                            <i className="bi bi-person-check flex-shrink-0" />
+                            This user has not submitted verification documents yet.
+                            You can still approve them directly (e.g. verified via other means).
+                          </div>
+                        ) : (
+                          <div className="alert alert-warning py-2 small d-flex align-items-center gap-2">
+                            <i className="bi bi-exclamation-triangle-fill" />
+                            No documents uploaded with this request. Contact the user before approving.
+                          </div>
+                        )}
                       </div>
                     )}
 
@@ -3887,8 +3956,8 @@ function AdminDashboard({ supabase, user }) {
                       </div>
                     )}
 
-                    {/* ── Action area — only for PENDING requests ── */}
-                    {req.status === 'pending' && (
+                    {/* ── Action area — for PENDING and NO_DOCUMENTS requests ── */}
+                    {(req.status === 'pending' || req.status === 'no_documents') && (
                       <div className="px-4 pb-4 border-top pt-3" style={{ background:'rgba(0,0,0,.02)' }}>
                         <div className="fw-semibold small mb-2" style={{ color:'var(--fc-blue-700)' }}>
                           <i className="bi bi-shield-check me-1" />Admin Decision
