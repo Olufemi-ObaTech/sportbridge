@@ -1,5 +1,6 @@
 /**
- * notify.js — Calls the Netlify /notify function for transactional emails.
+ * notify.js — Calls the serverless /notify function for transactional emails.
+ * Works on both Netlify (/.netlify/functions/notify) and Vercel (/api/notify).
  *
  * Usage:
  *   import { sendNotification } from './lib/notify'
@@ -7,7 +8,7 @@
  *   await sendNotification('new_message', { to: 'user@email.com', data: { senderName: 'Club X', preview: '...' } })
  */
 
-const NOTIFY_URL = import.meta.env.VITE_NOTIFY_URL || '/.netlify/functions/notify'
+const NOTIFY_URL = import.meta.env.VITE_NOTIFY_URL || '/api/notify'
 
 /**
  * @param {string} type - notification type
