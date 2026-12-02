@@ -1,24 +1,11 @@
 -- =============================================================================
 -- SportBridge — FIX-ALL-NOW.sql
--- Run this ONCE in Supabase SQL Editor to fix ALL errors:
---   1. is_admin() + current_user_is_admin() security-definer functions
---   2. profiles RLS — admin sees ALL profiles (fixes empty verification queue)
---   3. verification_requests RLS — admin full access
---   4. notifications / conversations / messages — admin can insert for anyone
---   5. agent_profiles + clubs — admin can update verified_badge
---   6. reports — admin full access
---   7. verification-docs storage bucket (private)
---   8. All storage policies (verification-docs, private-documents, public-media)
---   9. Missing columns: agent_type, leagues, languages
---  10. Players search permissions (anon + authenticated)
---  11. Trigger to protect verification fields (non-admin can't self-verify)
---  12. Confirm admin account
---
--- SAFE TO RE-RUN. Run at:
+-- Run this ONCE in Supabase SQL Editor to fix ALL errors.
+-- SAFE TO RE-RUN.
 -- https://supabase.com/dashboard/project/qnueqhlxmtkvecppygrk/sql/new
 -- =============================================================================
 
--- ── 1. is_admin() — security-definer, no recursion ───────────────────────────
+-- ── 1. is_admin() security-definer functions (no recursion) ──────────────────
 CREATE OR REPLACE FUNCTION public.is_admin()
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
@@ -41,7 +28,7 @@ $$;
 REVOKE ALL ON FUNCTION public.current_user_is_admin() FROM public, anon;
 GRANT EXECUTE ON FUNCTION public.current_user_is_admin() TO authenticated;
 
--- ── 2. profiles RLS ──────────────────────────────────────────────────────────
+-- ── 2. profiles RLS — admin sees ALL profiles ────────────────────────────────
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "profiles_select" ON public.profiles;
@@ -50,23 +37,14 @@ DROP POLICY IF EXISTS "profiles_update" ON public.profiles;
 DROP POLICY IF EXISTS "profiles_delete" ON public.profiles;
 DROP POLICY IF EXISTS "profiles_admin"  ON public.profiles;
 
--- SELECT: own row, OR active users, OR admin sees everyone (critical for queue)
 CREATE POLICY "profiles_select" ON public.profiles
   FOR SELECT USING (
-    auth.uid() = id
-    OR status = 'active'
-    OR public.is_admin()
+    auth.uid() = id OR status = 'active' OR public.is_admin()
   );
-
--- INSERT: own row only
 CREATE POLICY "profiles_insert" ON public.profiles
   FOR INSERT WITH CHECK (auth.uid() = id);
-
--- UPDATE: own row OR admin
 CREATE POLICY "profiles_update" ON public.profiles
   FOR UPDATE USING (auth.uid() = id OR public.is_admin());
-
--- DELETE: own row OR admin
 CREATE POLICY "profiles_delete" ON public.profiles
   FOR DELETE USING (auth.uid() = id OR public.is_admin());
 
@@ -80,7 +58,6 @@ DROP POLICY IF EXISTS "verif_req_admin" ON public.verification_requests;
 
 CREATE POLICY "verif_req_own" ON public.verification_requests
   FOR ALL USING (auth.uid() = user_id);
-
 CREATE POLICY "verif_req_admin" ON public.verification_requests
   FOR ALL USING (public.is_admin());
 
@@ -91,11 +68,9 @@ ALTER TABLE public.notifications ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "notifications_own"          ON public.notifications;
 DROP POLICY IF EXISTS "notifications_insert_admin" ON public.notifications;
-DROP POLICY IF EXISTS "notifications_admin"        ON public.notifications;
 
 CREATE POLICY "notifications_own" ON public.notifications
   FOR ALL USING (auth.uid() = user_id);
-
 CREATE POLICY "notifications_insert_admin" ON public.notifications
   FOR INSERT WITH CHECK (public.is_admin());
 
@@ -109,7 +84,6 @@ DROP POLICY IF EXISTS "conversations_admin" ON public.conversations;
 
 CREATE POLICY "conversations_own" ON public.conversations
   FOR ALL USING (auth.uid() = initiator_id OR auth.uid() = recipient_id);
-
 CREATE POLICY "conversations_admin" ON public.conversations
   FOR ALL USING (public.is_admin());
 
@@ -129,7 +103,6 @@ CREATE POLICY "messages_own" ON public.messages
         AND (c.initiator_id = auth.uid() OR c.recipient_id = auth.uid())
     )
   );
-
 CREATE POLICY "messages_admin" ON public.messages
   FOR ALL USING (public.is_admin());
 
@@ -142,11 +115,9 @@ DROP POLICY IF EXISTS "agent_profiles_admin"  ON public.agent_profiles;
 
 CREATE POLICY "agent_profiles_select" ON public.agent_profiles
   FOR SELECT USING (is_public = true OR auth.uid() = user_id OR public.is_admin());
-
-CREATE POLICY "agent_profiles_own" ON public.agent_profiles
+CREATE POLICY "agent_profiles_own"    ON public.agent_profiles
   FOR ALL USING (auth.uid() = user_id);
-
-CREATE POLICY "agent_profiles_admin" ON public.agent_profiles
+CREATE POLICY "agent_profiles_admin"  ON public.agent_profiles
   FOR ALL USING (public.is_admin());
 
 GRANT SELECT ON public.agent_profiles TO anon;
@@ -159,11 +130,9 @@ DROP POLICY IF EXISTS "clubs_admin"  ON public.clubs;
 
 CREATE POLICY "clubs_select" ON public.clubs
   FOR SELECT USING (status = 'active' OR auth.uid() = owner_id OR public.is_admin());
-
-CREATE POLICY "clubs_own" ON public.clubs
+CREATE POLICY "clubs_own"    ON public.clubs
   FOR ALL USING (auth.uid() = owner_id);
-
-CREATE POLICY "clubs_admin" ON public.clubs
+CREATE POLICY "clubs_admin"  ON public.clubs
   FOR ALL USING (public.is_admin());
 
 GRANT SELECT ON public.clubs TO anon;
@@ -193,61 +162,46 @@ VALUES (
 ) ON CONFLICT (id) DO NOTHING;
 
 -- ── 11. Storage policies ──────────────────────────────────────────────────────
--- verification-docs
 DROP POLICY IF EXISTS "verif_docs_user_insert" ON storage.objects;
 DROP POLICY IF EXISTS "verif_docs_user_select" ON storage.objects;
 DROP POLICY IF EXISTS "verif_docs_user_delete" ON storage.objects;
 DROP POLICY IF EXISTS "verif_docs_admin_all"   ON storage.objects;
-
-CREATE POLICY "verif_docs_user_insert" ON storage.objects
-  FOR INSERT TO authenticated
-  WITH CHECK (bucket_id = 'verification-docs');
-
-CREATE POLICY "verif_docs_user_select" ON storage.objects
-  FOR SELECT TO authenticated
-  USING (
-    bucket_id = 'verification-docs'
-    AND (storage.foldername(name))[1] = auth.uid()::text
-  );
-
-CREATE POLICY "verif_docs_user_delete" ON storage.objects
-  FOR DELETE TO authenticated
-  USING (
-    bucket_id = 'verification-docs'
-    AND (storage.foldername(name))[1] = auth.uid()::text
-  );
-
-CREATE POLICY "verif_docs_admin_all" ON storage.objects
-  FOR ALL TO authenticated
-  USING (bucket_id = 'verification-docs' AND public.is_admin());
-
--- private-documents
 DROP POLICY IF EXISTS "private_docs_user_insert"  ON storage.objects;
 DROP POLICY IF EXISTS "private_docs_user_select"  ON storage.objects;
 DROP POLICY IF EXISTS "private_docs_user_delete"  ON storage.objects;
 DROP POLICY IF EXISTS "private_docs_admin_select" ON storage.objects;
-
-CREATE POLICY "private_docs_user_insert" ON storage.objects
-  FOR INSERT TO authenticated WITH CHECK (bucket_id = 'private-documents');
-
-CREATE POLICY "private_docs_user_select" ON storage.objects
-  FOR SELECT TO authenticated
-  USING (bucket_id = 'private-documents' AND (storage.foldername(name))[1] = auth.uid()::text);
-
-CREATE POLICY "private_docs_user_delete" ON storage.objects
-  FOR DELETE TO authenticated
-  USING (bucket_id = 'private-documents' AND (storage.foldername(name))[1] = auth.uid()::text);
-
-CREATE POLICY "private_docs_admin_select" ON storage.objects
-  FOR SELECT TO authenticated
-  USING (bucket_id = 'private-documents' AND public.is_admin());
-
--- public-media
 DROP POLICY IF EXISTS "public_media_read"   ON storage.objects;
 DROP POLICY IF EXISTS "public_media_insert" ON storage.objects;
 DROP POLICY IF EXISTS "public_media_update" ON storage.objects;
 DROP POLICY IF EXISTS "public_media_delete" ON storage.objects;
 
+-- verification-docs
+CREATE POLICY "verif_docs_user_insert" ON storage.objects
+  FOR INSERT TO authenticated WITH CHECK (bucket_id = 'verification-docs');
+CREATE POLICY "verif_docs_user_select" ON storage.objects
+  FOR SELECT TO authenticated
+  USING (bucket_id = 'verification-docs' AND (storage.foldername(name))[1] = auth.uid()::text);
+CREATE POLICY "verif_docs_user_delete" ON storage.objects
+  FOR DELETE TO authenticated
+  USING (bucket_id = 'verification-docs' AND (storage.foldername(name))[1] = auth.uid()::text);
+CREATE POLICY "verif_docs_admin_all" ON storage.objects
+  FOR ALL TO authenticated
+  USING (bucket_id = 'verification-docs' AND public.is_admin());
+
+-- private-documents
+CREATE POLICY "private_docs_user_insert" ON storage.objects
+  FOR INSERT TO authenticated WITH CHECK (bucket_id = 'private-documents');
+CREATE POLICY "private_docs_user_select" ON storage.objects
+  FOR SELECT TO authenticated
+  USING (bucket_id = 'private-documents' AND (storage.foldername(name))[1] = auth.uid()::text);
+CREATE POLICY "private_docs_user_delete" ON storage.objects
+  FOR DELETE TO authenticated
+  USING (bucket_id = 'private-documents' AND (storage.foldername(name))[1] = auth.uid()::text);
+CREATE POLICY "private_docs_admin_select" ON storage.objects
+  FOR SELECT TO authenticated
+  USING (bucket_id = 'private-documents' AND public.is_admin());
+
+-- public-media
 CREATE POLICY "public_media_read"   ON storage.objects FOR SELECT TO public        USING (bucket_id = 'public-media');
 CREATE POLICY "public_media_insert" ON storage.objects FOR INSERT TO authenticated  WITH CHECK (bucket_id = 'public-media');
 CREATE POLICY "public_media_update" ON storage.objects FOR UPDATE TO authenticated  USING (bucket_id = 'public-media');
@@ -291,12 +245,12 @@ CREATE POLICY "players_update" ON public.players FOR UPDATE USING (auth.uid() = 
 -- ── 14. public_profile_badges view ───────────────────────────────────────────
 DROP VIEW IF EXISTS public.public_profile_badges CASCADE;
 CREATE OR REPLACE VIEW public.public_profile_badges AS
-  SELECT p.id AS profile_id, p.role, p.verification_status, p.verification_badge, p.status, p.sport
+  SELECT p.id AS profile_id, p.role, p.verification_status,
+         p.verification_badge, p.status, p.sport
   FROM public.profiles p WHERE p.status = 'active';
 GRANT SELECT ON public.public_profile_badges TO anon, authenticated;
 
 -- ── 15. Protect verification fields trigger ───────────────────────────────────
--- Temporarily disable so we can fix the admin account below
 ALTER TABLE public.profiles DISABLE TRIGGER protect_profile_verification_fields;
 
 CREATE OR REPLACE FUNCTION public.protect_verification_fields()
@@ -321,19 +275,19 @@ CREATE TRIGGER protect_profile_verification_fields
   BEFORE UPDATE ON public.profiles
   FOR EACH ROW EXECUTE FUNCTION public.protect_verification_fields();
 
--- ── 16. Fix admin account + set null-status users to active ──────────────────
+-- ── 16. Fix admin account + activate null-status users ───────────────────────
 UPDATE public.profiles
-SET role = 'super_admin', verification_status = 'verified', status = 'active', updated_at = now()
+SET role = 'super_admin', verification_status = 'verified',
+    status = 'active', updated_at = now()
 WHERE email = 'sportbridge.online@gmail.com';
 
--- Users with no status should be active
 UPDATE public.profiles
 SET status = 'active', updated_at = now()
 WHERE status IS NULL OR status = '';
 
 ALTER TABLE public.profiles ENABLE TRIGGER protect_profile_verification_fields;
 
--- ── 17. Verification ─────────────────────────────────────────────────────────
+-- ── 17. Final checks ─────────────────────────────────────────────────────────
 SELECT 'admin account' AS check_name, email, role, verification_status, status
 FROM public.profiles WHERE email = 'sportbridge.online@gmail.com';
 
@@ -344,8 +298,7 @@ FROM pg_proc WHERE proname IN ('is_admin','current_user_is_admin')
 SELECT 'verif-docs bucket' AS check_name, id, public AS is_public
 FROM storage.buckets WHERE id = 'verification-docs';
 
-SELECT 'profiles policies' AS check_name, policyname, cmd
-FROM pg_policies WHERE tablename = 'profiles' ORDER BY policyname;
-
-SELECT 'unverified profiles' AS check_name, COUNT(*) AS total
-FROM public.profiles WHERE verification_status IN ('unverified','pending','rejected') AND role != 'super_admin';
+SELECT 'unverified profiles count' AS check_name, COUNT(*) AS total
+FROM public.profiles
+WHERE verification_status IN ('unverified','pending','rejected')
+  AND role != 'super_admin';
