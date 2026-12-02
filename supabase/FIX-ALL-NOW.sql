@@ -97,20 +97,24 @@ CREATE POLICY "players_delete" ON public.players FOR DELETE USING (auth.uid() = 
 GRANT SELECT ON public.players TO anon;
 GRANT ALL    ON public.players TO authenticated;
 
--- player_history
+-- player_history — PK is player_id (not profile_id)
 ALTER TABLE public.player_history ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "player_history_own"    ON public.player_history;
 DROP POLICY IF EXISTS "player_history_select" ON public.player_history;
-CREATE POLICY "player_history_own"    ON public.player_history FOR ALL    USING (auth.uid() = profile_id);
 CREATE POLICY "player_history_select" ON public.player_history FOR SELECT USING (true);
+CREATE POLICY "player_history_own"    ON public.player_history FOR ALL    USING (
+  EXISTS (SELECT 1 FROM public.players p WHERE p.id = player_id AND p.profile_id = auth.uid())
+);
 GRANT SELECT ON public.player_history TO anon;
 GRANT ALL    ON public.player_history TO authenticated;
 
--- player_private
+-- player_private — PK is player_id
 ALTER TABLE public.player_private ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "player_private_own"   ON public.player_private;
 DROP POLICY IF EXISTS "player_private_admin" ON public.player_private;
-CREATE POLICY "player_private_own"   ON public.player_private FOR ALL USING (auth.uid() = profile_id);
+CREATE POLICY "player_private_own" ON public.player_private FOR ALL USING (
+  EXISTS (SELECT 1 FROM public.players p WHERE p.id = player_id AND p.profile_id = auth.uid())
+);
 CREATE POLICY "player_private_admin" ON public.player_private FOR ALL USING (public.is_admin());
 GRANT ALL ON public.player_private TO authenticated;
 
@@ -173,9 +177,11 @@ ALTER TABLE public.jobs ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "jobs_select" ON public.jobs;
 DROP POLICY IF EXISTS "jobs_own"    ON public.jobs;
 DROP POLICY IF EXISTS "jobs_admin"  ON public.jobs;
-CREATE POLICY "jobs_select" ON public.jobs FOR SELECT USING (status = 'open' OR auth.uid() = poster_id OR public.is_admin());
-CREATE POLICY "jobs_own"    ON public.jobs FOR ALL    USING (auth.uid() = poster_id);
-CREATE POLICY "jobs_admin"  ON public.jobs FOR ALL    USING (public.is_admin());
+CREATE POLICY "jobs_select" ON public.jobs FOR SELECT USING (true);
+CREATE POLICY "jobs_own"    ON public.jobs FOR ALL USING (
+  EXISTS (SELECT 1 FROM public.clubs c WHERE c.id = club_id AND c.owner_id = auth.uid())
+  OR public.is_admin()
+);
 GRANT SELECT ON public.jobs TO anon;
 GRANT ALL    ON public.jobs TO authenticated;
 
@@ -183,8 +189,8 @@ ALTER TABLE public.opportunities ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "opportunities_select" ON public.opportunities;
 DROP POLICY IF EXISTS "opportunities_own"    ON public.opportunities;
 DROP POLICY IF EXISTS "opportunities_admin"  ON public.opportunities;
-CREATE POLICY "opportunities_select" ON public.opportunities FOR SELECT USING (status = 'open' OR auth.uid() = poster_id OR public.is_admin());
-CREATE POLICY "opportunities_own"    ON public.opportunities FOR ALL    USING (auth.uid() = poster_id);
+CREATE POLICY "opportunities_select" ON public.opportunities FOR SELECT USING (status = 'open' OR auth.uid() = posted_by OR public.is_admin());
+CREATE POLICY "opportunities_own"    ON public.opportunities FOR ALL    USING (auth.uid() = posted_by);
 CREATE POLICY "opportunities_admin"  ON public.opportunities FOR ALL    USING (public.is_admin());
 GRANT SELECT ON public.opportunities TO anon;
 GRANT ALL    ON public.opportunities TO authenticated;
@@ -192,8 +198,11 @@ GRANT ALL    ON public.opportunities TO authenticated;
 ALTER TABLE public.applications ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "applications_own"   ON public.applications;
 DROP POLICY IF EXISTS "applications_admin" ON public.applications;
-CREATE POLICY "applications_own"   ON public.applications FOR ALL USING (auth.uid() = applicant_id OR auth.uid() = (SELECT poster_id FROM public.jobs WHERE id = job_id));
-CREATE POLICY "applications_admin" ON public.applications FOR ALL USING (public.is_admin());
+CREATE POLICY "applications_own" ON public.applications FOR ALL USING (
+  EXISTS (SELECT 1 FROM public.players p WHERE p.id = player_id AND p.profile_id = auth.uid())
+  OR EXISTS (SELECT 1 FROM public.jobs j WHERE j.id = job_id AND j.club_id IN (SELECT id FROM public.clubs WHERE owner_id = auth.uid()))
+  OR public.is_admin()
+);
 GRANT ALL ON public.applications TO authenticated;
 
 -- ═══════════════════════════════════════════════════════════════════════════════
@@ -220,15 +229,15 @@ GRANT ALL    ON public.post_likes TO authenticated;
 ALTER TABLE public.post_comments ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "post_comments_own"    ON public.post_comments;
 DROP POLICY IF EXISTS "post_comments_select" ON public.post_comments;
-CREATE POLICY "post_comments_select" ON public.post_comments FOR SELECT USING (true);
-CREATE POLICY "post_comments_own"    ON public.post_comments FOR ALL    USING (auth.uid() = author_id);
+CREATE POLICY "post_comments_select" ON public.post_comments FOR SELECT USING (deleted_at IS NULL);
+CREATE POLICY "post_comments_own"    ON public.post_comments FOR ALL    USING (auth.uid() = user_id);
 GRANT SELECT ON public.post_comments TO anon;
 GRANT ALL    ON public.post_comments TO authenticated;
 
 ALTER TABLE public.media_assets ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "media_assets_own"    ON public.media_assets;
 DROP POLICY IF EXISTS "media_assets_select" ON public.media_assets;
-CREATE POLICY "media_assets_select" ON public.media_assets FOR SELECT USING (is_public = true OR auth.uid() = owner_id OR public.is_admin());
+CREATE POLICY "media_assets_select" ON public.media_assets FOR SELECT USING (visibility = 'public' OR auth.uid() = owner_id OR public.is_admin());
 CREATE POLICY "media_assets_own"    ON public.media_assets FOR ALL    USING (auth.uid() = owner_id);
 GRANT SELECT ON public.media_assets TO anon;
 GRANT ALL    ON public.media_assets TO authenticated;
@@ -258,34 +267,44 @@ GRANT ALL ON public.watchlists TO authenticated;
 -- ═══════════════════════════════════════════════════════════════════════════════
 -- PART 15 · access_requests + contact_unlocks + agent_recommendations
 -- ═══════════════════════════════════════════════════════════════════════════════
+-- access_requests — owner column is agent_user_id, target is player_id or academy_id
 ALTER TABLE public.access_requests ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "access_requests_own"   ON public.access_requests;
 DROP POLICY IF EXISTS "access_requests_admin" ON public.access_requests;
-CREATE POLICY "access_requests_own"   ON public.access_requests FOR ALL USING (auth.uid() = requester_id OR auth.uid() = target_id);
+CREATE POLICY "access_requests_own" ON public.access_requests FOR ALL USING (
+  auth.uid() = agent_user_id
+  OR EXISTS (SELECT 1 FROM public.players p WHERE p.id = player_id AND p.profile_id = auth.uid())
+);
 CREATE POLICY "access_requests_admin" ON public.access_requests FOR ALL USING (public.is_admin());
 GRANT ALL ON public.access_requests TO authenticated;
 
+-- contact_unlocks — owner is unlocker_id
 ALTER TABLE public.contact_unlocks ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "contact_unlocks_own"   ON public.contact_unlocks;
 DROP POLICY IF EXISTS "contact_unlocks_admin" ON public.contact_unlocks;
-CREATE POLICY "contact_unlocks_own"   ON public.contact_unlocks FOR ALL USING (auth.uid() = unlocker_id OR auth.uid() = player_id);
+CREATE POLICY "contact_unlocks_own"   ON public.contact_unlocks FOR ALL USING (auth.uid() = unlocker_id OR auth.uid() = (SELECT profile_id FROM public.players WHERE id = player_id));
 CREATE POLICY "contact_unlocks_admin" ON public.contact_unlocks FOR ALL USING (public.is_admin());
 GRANT ALL ON public.contact_unlocks TO authenticated;
 
+-- agent_recommendations — owner is recommender_user_id
 ALTER TABLE public.agent_recommendations ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "agent_rec_own"    ON public.agent_recommendations;
 DROP POLICY IF EXISTS "agent_rec_select" ON public.agent_recommendations;
-CREATE POLICY "agent_rec_select" ON public.agent_recommendations FOR SELECT USING (auth.uid() = agent_id OR auth.uid() = player_id OR auth.uid() = target_club_id);
-CREATE POLICY "agent_rec_own"    ON public.agent_recommendations FOR ALL    USING (auth.uid() = agent_id);
+CREATE POLICY "agent_rec_select" ON public.agent_recommendations FOR SELECT USING (
+  auth.uid() = recommender_user_id
+  OR EXISTS (SELECT 1 FROM public.players p WHERE p.id = player_id AND p.profile_id = auth.uid())
+);
+CREATE POLICY "agent_rec_own" ON public.agent_recommendations FOR ALL USING (auth.uid() = recommender_user_id);
 GRANT ALL ON public.agent_recommendations TO authenticated;
 
 -- ═══════════════════════════════════════════════════════════════════════════════
 -- PART 16 · academy_player_verifications
 -- ═══════════════════════════════════════════════════════════════════════════════
+-- academy_player_verifications — owner is submitted_by
 ALTER TABLE public.academy_player_verifications ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "acad_pv_own"   ON public.academy_player_verifications;
 DROP POLICY IF EXISTS "acad_pv_admin" ON public.academy_player_verifications;
-CREATE POLICY "acad_pv_own"   ON public.academy_player_verifications FOR ALL USING (auth.uid() = academy_user_id);
+CREATE POLICY "acad_pv_own"   ON public.academy_player_verifications FOR ALL USING (auth.uid() = submitted_by);
 CREATE POLICY "acad_pv_admin" ON public.academy_player_verifications FOR ALL USING (public.is_admin());
 GRANT ALL ON public.academy_player_verifications TO authenticated;
 
