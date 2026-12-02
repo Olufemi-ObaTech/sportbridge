@@ -1352,9 +1352,11 @@ function App() {
                         </>
                       ) : (
                         <>
-                          <button type="button" className="btn btn-secondary btn-lg" onClick={() => openSignup('player')}>
-                            <i className="bi bi-person-plus me-2" aria-hidden="true" />
-                            Create Player Profile
+                          <button type="button" className="btn btn-warning fw-bold btn-lg px-4 d-flex align-items-center gap-2"
+                            style={{ color: '#071a3d' }}
+                            onClick={() => openSignup('player')}>
+                            <i className="bi bi-grid-1x2-fill me-1" aria-hidden="true" />
+                            Go to Dashboard
                           </button>
                           <a href="#players" className="btn btn-outline-light btn-lg">
                             <i className="bi bi-search me-2" aria-hidden="true" />

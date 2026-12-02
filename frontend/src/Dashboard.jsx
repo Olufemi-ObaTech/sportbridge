@@ -2464,7 +2464,10 @@ function AdminDashboard({ supabase, user }) {
           .limit(300),
       ]).then(async ([{ data: reqs, error: rErr }, { data: unverifiedProfs, error: profErr }]) => {
         if (rErr) { setError(`Verification queue error: ${rErr.message}`); return }
-        if (profErr) console.warn('Profiles fetch (non-fatal):', profErr.message)
+        if (profErr) {
+          console.warn('Profiles fetch (non-fatal):', profErr.message)
+          setError(`⚠️ Could not load unverified profiles: ${profErr.message} — Run FIX-ALL-NOW.sql in Supabase to fix admin RLS.`)
+        }
 
         // Build a set of user_ids that already have a verification_request
         const reqUserIds = new Set((reqs ?? []).map(r => r.user_id))
