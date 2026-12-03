@@ -189,16 +189,34 @@ CREATE POLICY "verif_req: admin all" ON public.verification_requests
     SELECT 1 FROM public.profiles WHERE id = auth.uid() AND role IN ('super_admin','admin')
   ));
 
--- ─── STEP 7: Messages RLS ────────────────────────────────────────────────────
+-- ─── STEP 7: Conversations + Messages RLS ────────────────────────────────────
+ALTER TABLE public.conversations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.messages ENABLE ROW LEVEL SECURITY;
 
-DROP POLICY IF EXISTS "messages: own rows"   ON public.messages;
-DROP POLICY IF EXISTS "messages: admin all"  ON public.messages;
+DROP POLICY IF EXISTS "conversations: own rows"  ON public.conversations;
+DROP POLICY IF EXISTS "conversations: admin all" ON public.conversations;
+DROP POLICY IF EXISTS "messages: own rows"       ON public.messages;
+DROP POLICY IF EXISTS "messages: admin all"      ON public.messages;
 
-CREATE POLICY "messages: own rows" ON public.messages
+CREATE POLICY "conversations: own rows" ON public.conversations
   FOR ALL TO authenticated
   USING (initiator_id = auth.uid() OR recipient_id = auth.uid())
   WITH CHECK (initiator_id = auth.uid());
+
+CREATE POLICY "conversations: admin all" ON public.conversations
+  FOR ALL TO authenticated
+  USING (EXISTS (
+    SELECT 1 FROM public.profiles WHERE id = auth.uid() AND role IN ('super_admin','admin')
+  ));
+
+CREATE POLICY "messages: own rows" ON public.messages
+  FOR ALL TO authenticated
+  USING (sender_id = auth.uid() OR EXISTS (
+    SELECT 1 FROM public.conversations c
+    WHERE c.id = conversation_id
+    AND (c.initiator_id = auth.uid() OR c.recipient_id = auth.uid())
+  ))
+  WITH CHECK (sender_id = auth.uid());
 
 CREATE POLICY "messages: admin all" ON public.messages
   FOR ALL TO authenticated
