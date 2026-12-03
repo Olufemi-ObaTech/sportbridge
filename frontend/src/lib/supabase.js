@@ -12,5 +12,9 @@ const envKey = import.meta.env.VITE_SUPABASE_ANON_KEY
 const supabaseUrl     = (envUrl && envUrl.includes('qnueqhlxmtkvecppygrk')) ? envUrl : SUPABASE_URL
 const supabaseAnonKey = (envUrl && envUrl.includes('qnueqhlxmtkvecppygrk')) ? envKey : SUPABASE_ANON_KEY
 
+// Debug: log which Supabase we're using (remove after fixing)
+console.log('[Supabase] URL:', supabaseUrl)
+console.log('[Supabase] Key prefix:', supabaseAnonKey.substring(0, 30) + '...')
+
 export const hasSupabaseConfig = true
 export const supabase = createClient(supabaseUrl, supabaseAnonKey)
