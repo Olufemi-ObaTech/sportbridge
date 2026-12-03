@@ -197,8 +197,8 @@ DROP POLICY IF EXISTS "messages: admin all"  ON public.messages;
 
 CREATE POLICY "messages: own rows" ON public.messages
   FOR ALL TO authenticated
-  USING (sender_id = auth.uid() OR receiver_id = auth.uid())
-  WITH CHECK (sender_id = auth.uid());
+  USING (initiator_id = auth.uid() OR recipient_id = auth.uid())
+  WITH CHECK (initiator_id = auth.uid());
 
 CREATE POLICY "messages: admin all" ON public.messages
   FOR ALL TO authenticated
