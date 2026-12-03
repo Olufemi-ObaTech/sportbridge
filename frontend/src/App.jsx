@@ -578,7 +578,7 @@ function AuthModal({ onClose, initialMode, initialRole }) {
     try {
       const { error } = await supabase.auth.signInWithPassword({ email, password: pw })
       if (error) {
-        showMsg('Unable to sign in. Check your email and password, confirm your email if needed, and try again.')
+        showMsg(error.message || 'Unable to sign in. Check your email and password and try again.')
       }
     } catch {
       showMsg('Unable to sign in. Check your connection and try again.')
