@@ -4,25 +4,24 @@
 -- Run in: https://supabase.com/dashboard/project/qnueqhlxmtkvecppygrk/sql/new
 -- =============================================================================
 
--- ─── Helper: clean up any partial inserts from previous failed run ────────────
-DELETE FROM public.players
-  WHERE profile_id IN (
-    SELECT id FROM public.profiles WHERE email LIKE '%@sportbridge.test'
-  );
-DELETE FROM public.coach_profiles
-  WHERE profile_id IN (
-    SELECT id FROM public.profiles WHERE email LIKE '%@sportbridge.test'
-  );
-DELETE FROM public.agent_profiles
-  WHERE profile_id IN (
-    SELECT id FROM public.profiles WHERE email LIKE '%@sportbridge.test'
-  );
-DELETE FROM public.clubs
-  WHERE owner_id IN (
-    SELECT id FROM public.profiles WHERE email LIKE '%@sportbridge.test'
-  );
-DELETE FROM public.profiles WHERE email LIKE '%@sportbridge.test';
-DELETE FROM auth.users   WHERE email LIKE '%@sportbridge.test';
+-- ─── Clean up test users (safe to re-run) ───────────────────────────────────
+DO $$
+DECLARE
+  test_ids UUID[];
+BEGIN
+  -- Get all test user IDs
+  SELECT ARRAY_AGG(id) INTO test_ids FROM auth.users WHERE email LIKE '%@sportbridge.test';
+  
+  IF test_ids IS NOT NULL THEN
+    -- Delete related data
+    DELETE FROM public.players        WHERE profile_id = ANY(test_ids);
+    DELETE FROM public.coach_profiles WHERE profile_id = ANY(test_ids);
+    DELETE FROM public.agent_profiles WHERE profile_id = ANY(test_ids);
+    DELETE FROM public.clubs          WHERE owner_id   = ANY(test_ids);
+    DELETE FROM public.profiles       WHERE id         = ANY(test_ids);
+    DELETE FROM auth.users            WHERE id         = ANY(test_ids);
+  END IF;
+END $$;
 
 -- ─── 20 PLAYERS ───────────────────────────────────────────────────────────────
 DO $$
