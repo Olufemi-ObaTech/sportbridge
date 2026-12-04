@@ -1,7 +1,9 @@
 -- =============================================================================
--- SportBridge — Seed 60 Mixed Users
--- RUN fix-availability-constraint.sql FIRST, then STEP1-cleanup.sql, then this
--- Availability values: available_now | available_jan_2027 | available_jul_2027 | under_contract
+-- SportBridge — Seed 60 Mixed Users (trigger-safe)
+-- The handle_new_user trigger auto-creates profiles + player rows on auth.users insert.
+-- So we: INSERT auth.users → trigger creates profile+player → we UPDATE both with real data.
+-- RUN STEP1-cleanup.sql first (must show 0,0), then run this file.
+-- All passwords: Password123!
 -- =============================================================================
 
 -- ─── 20 PLAYERS ───────────────────────────────────────────────────────────────
@@ -9,36 +11,49 @@ DO $$
 DECLARE r RECORD; uid UUID;
 BEGIN
   FOR r IN SELECT * FROM (VALUES
-    ('Marcus Okafor',    'marcus.okafor@sportbridge.test',    'Nigeria',     'Lagos',         'Striker',              22,182,'right','available_now'),
-    ('Joao Silva',       'joao.silva@sportbridge.test',       'Brazil',      'Sao Paulo',     'Attacking Mid',        24,175,'right','under_contract'),
-    ('Emily Chen',       'emily.chen@sportbridge.test',       'China',       'Beijing',       'Right Wing',           20,168,'left', 'available_now'),
-    ('Luca Rossi',       'luca.rossi@sportbridge.test',       'Italy',       'Milan',         'Centre Back',          26,190,'right','under_contract'),
-    ('Ahmed Hassan',     'ahmed.hassan@sportbridge.test',     'Egypt',       'Cairo',         'Central Mid',          23,178,'right','available_now'),
-    ('Sofia Martinez',   'sofia.martinez@sportbridge.test',   'Spain',       'Barcelona',     'Left Back',            21,170,'left', 'available_jan_2027'),
-    ('Jamal Williams',   'jamal.williams@sportbridge.test',   'England',     'London',        'Defensive Mid',        25,183,'right','under_contract'),
-    ('Pierre Dubois',    'pierre.dubois@sportbridge.test',    'France',      'Paris',         'False 9',              27,179,'left', 'available_jul_2027'),
-    ('Hiroshi Tanaka',   'hiroshi.tanaka@sportbridge.test',   'Japan',       'Tokyo',         'Right Back',           24,176,'right','available_now'),
-    ('Carlos Mendez',    'carlos.mendez@sportbridge.test',    'Argentina',   'Buenos Aires',  'Centre Forward',       28,185,'right','under_contract'),
-    ('Anna Kowalski',    'anna.kowalski@sportbridge.test',    'Poland',      'Warsaw',        'Goalkeeper',           23,182,'right','available_now'),
-    ('David Kim',        'david.kim@sportbridge.test',        'South Korea', 'Seoul',         'Box-to-Box Mid',       22,174,'right','available_jan_2027'),
-    ('Fatima Rashid',    'fatima.rashid@sportbridge.test',    'UAE',         'Dubai',         'Left Wing',            20,165,'left', 'available_now'),
-    ('Thomas Schmidt',   'thomas.schmidt@sportbridge.test',   'Germany',     'Munich',        'Sweeper',              29,188,'right','under_contract'),
-    ('Isabella Santos',  'isabella.santos@sportbridge.test',  'Portugal',    'Lisbon',        'Right Wing Back',      21,169,'right','available_now'),
-    ('Kwame Mensah',     'kwame.mensah@sportbridge.test',     'Ghana',       'Accra',         'Target Man',           26,192,'right','under_contract'),
-    ('Yuki Nakamura',    'yuki.nakamura@sportbridge.test',    'Japan',       'Osaka',         'Advanced Playmaker',   24,172,'left', 'available_now'),
-    ('Hassan Abdullahi', 'hassan.abdullahi@sportbridge.test', 'Sudan',       'Khartoum',      'Centre Back',          25,189,'right','available_jul_2027'),
-    ('Maria Lopez',      'maria.lopez@sportbridge.test',      'Mexico',      'Mexico City',   'Inverted Left Winger', 22,167,'right','available_now'),
-    ('Viktor Petrov',    'viktor.petrov@sportbridge.test',    'Russia',      'Moscow',        'Poacher',              27,181,'right','under_contract')
+    ('Marcus Okafor',    'marcus.okafor@sportbridge.test',    'Nigeria',     'Lagos',        'Striker',              22,182,'right','available_now'),
+    ('Joao Silva',       'joao.silva@sportbridge.test',       'Brazil',      'Sao Paulo',    'Attacking Mid',        24,175,'right','under_contract'),
+    ('Emily Chen',       'emily.chen@sportbridge.test',       'China',       'Beijing',      'Right Wing',           20,168,'left', 'available_now'),
+    ('Luca Rossi',       'luca.rossi@sportbridge.test',       'Italy',       'Milan',        'Centre Back',          26,190,'right','under_contract'),
+    ('Ahmed Hassan',     'ahmed.hassan@sportbridge.test',     'Egypt',       'Cairo',        'Central Mid',          23,178,'right','available_now'),
+    ('Sofia Martinez',   'sofia.martinez@sportbridge.test',   'Spain',       'Barcelona',    'Left Back',            21,170,'left', 'available_jan_2027'),
+    ('Jamal Williams',   'jamal.williams@sportbridge.test',   'England',     'London',       'Defensive Mid',        25,183,'right','under_contract'),
+    ('Pierre Dubois',    'pierre.dubois@sportbridge.test',    'France',      'Paris',        'False 9',              27,179,'left', 'available_jul_2027'),
+    ('Hiroshi Tanaka',   'hiroshi.tanaka@sportbridge.test',   'Japan',       'Tokyo',        'Right Back',           24,176,'right','available_now'),
+    ('Carlos Mendez',    'carlos.mendez@sportbridge.test',    'Argentina',   'Buenos Aires', 'Centre Forward',       28,185,'right','under_contract'),
+    ('Anna Kowalski',    'anna.kowalski@sportbridge.test',    'Poland',      'Warsaw',       'Goalkeeper',           23,182,'right','available_now'),
+    ('David Kim',        'david.kim@sportbridge.test',        'South Korea', 'Seoul',        'Box-to-Box Mid',       22,174,'right','available_jan_2027'),
+    ('Fatima Rashid',    'fatima.rashid@sportbridge.test',    'UAE',         'Dubai',        'Left Wing',            20,165,'left', 'available_now'),
+    ('Thomas Schmidt',   'thomas.schmidt@sportbridge.test',   'Germany',     'Munich',       'Sweeper',              29,188,'right','under_contract'),
+    ('Isabella Santos',  'isabella.santos@sportbridge.test',  'Portugal',    'Lisbon',       'Right Wing Back',      21,169,'right','available_now'),
+    ('Kwame Mensah',     'kwame.mensah@sportbridge.test',     'Ghana',       'Accra',        'Target Man',           26,192,'right','under_contract'),
+    ('Yuki Nakamura',    'yuki.nakamura@sportbridge.test',    'Japan',       'Osaka',        'Advanced Playmaker',   24,172,'left', 'available_now'),
+    ('Hassan Abdullahi', 'hassan.abdullahi@sportbridge.test', 'Sudan',       'Khartoum',     'Centre Back',          25,189,'right','available_jul_2027'),
+    ('Maria Lopez',      'maria.lopez@sportbridge.test',      'Mexico',      'Mexico City',  'Inverted Left Winger', 22,167,'right','available_now'),
+    ('Viktor Petrov',    'viktor.petrov@sportbridge.test',    'Russia',      'Moscow',       'Poacher',              27,181,'right','under_contract')
   ) AS t(full_name,email,country,city,position,age,height_cm,foot,availability)
   LOOP
+    -- Insert auth user (trigger auto-creates profile + player row)
     uid := gen_random_uuid();
     INSERT INTO auth.users (id,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
-    VALUES (uid,r.email,crypt('Password123!',gen_salt('bf')),NOW(),'{"provider":"email","providers":["email"]}','{}',NOW(),NOW());
-    INSERT INTO public.profiles (id,email,full_name,role,status,verification_status,country,city,created_at,updated_at)
-    VALUES (uid,r.email,r.full_name,'player','active','verified',r.country,r.city,NOW(),NOW())
-    ON CONFLICT (id) DO UPDATE SET full_name=EXCLUDED.full_name,role='player',status='active',verification_status='verified',country=EXCLUDED.country,city=EXCLUDED.city,updated_at=NOW();
-    INSERT INTO public.players (profile_id,display_name,position,age,height_cm,foot,preferred_foot,country,nationality,availability,is_public,updated_at)
-    VALUES (uid,r.full_name,r.position,r.age::INT,r.height_cm::INT,r.foot,r.foot,r.country,r.country,r.availability,true,NOW());
+    VALUES (uid,r.email,crypt('Password123!',gen_salt('bf')),NOW(),
+      '{"provider":"email","providers":["email"]}',
+      json_build_object('full_name',r.full_name,'role','player')::jsonb,
+      NOW(),NOW());
+
+    -- Update profile with full data (trigger may have created a minimal row)
+    UPDATE public.profiles SET
+      full_name=r.full_name, role='player', status='active',
+      verification_status='verified', country=r.country, city=r.city, updated_at=NOW()
+    WHERE id=uid;
+
+    -- Update player row with full data (trigger created it already)
+    UPDATE public.players SET
+      display_name=r.full_name, position=r.position, age=r.age::INT,
+      height_cm=r.height_cm::INT, foot=r.foot, preferred_foot=r.foot,
+      country=r.country, nationality=r.country, availability=r.availability,
+      is_public=true, updated_at=NOW()
+    WHERE profile_id=uid;
   END LOOP;
 END $$;
 
@@ -66,10 +81,16 @@ BEGIN
   LOOP
     uid := gen_random_uuid();
     INSERT INTO auth.users (id,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
-    VALUES (uid,r.email,crypt('Password123!',gen_salt('bf')),NOW(),'{"provider":"email","providers":["email"]}','{}',NOW(),NOW());
-    INSERT INTO public.profiles (id,email,full_name,role,status,verification_status,country,city,created_at,updated_at)
-    VALUES (uid,r.email,r.full_name,'coach','active','verified',r.country,r.city,NOW(),NOW())
-    ON CONFLICT (id) DO UPDATE SET full_name=EXCLUDED.full_name,role='coach',status='active',verification_status='verified',country=EXCLUDED.country,city=EXCLUDED.city,updated_at=NOW();
+    VALUES (uid,r.email,crypt('Password123!',gen_salt('bf')),NOW(),
+      '{"provider":"email","providers":["email"]}',
+      json_build_object('full_name',r.full_name,'role','coach')::jsonb,
+      NOW(),NOW());
+
+    UPDATE public.profiles SET
+      full_name=r.full_name, role='coach', status='active',
+      verification_status='verified', country=r.country, city=r.city, updated_at=NOW()
+    WHERE id=uid;
+
     INSERT INTO public.coach_profiles (user_id,full_name,preferred_role,coaching_licence,country,nationality,is_public,updated_at)
     VALUES (uid,r.full_name,r.preferred_role,r.coaching_licence,r.country,r.country,true,NOW());
   END LOOP;
@@ -94,10 +115,17 @@ BEGIN
   LOOP
     uid := gen_random_uuid();
     INSERT INTO auth.users (id,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
-    VALUES (uid,r.email,crypt('Password123!',gen_salt('bf')),NOW(),'{"provider":"email","providers":["email"]}','{}',NOW(),NOW());
-    INSERT INTO public.profiles (id,email,full_name,role,status,verification_status,country,city,agent_type,leagues,created_at,updated_at)
-    VALUES (uid,r.email,r.full_name,'agent','active','verified',r.country,r.city,r.agent_type,ARRAY[r.league],NOW(),NOW())
-    ON CONFLICT (id) DO UPDATE SET full_name=EXCLUDED.full_name,role='agent',status='active',verification_status='verified',country=EXCLUDED.country,city=EXCLUDED.city,agent_type=EXCLUDED.agent_type,leagues=EXCLUDED.leagues,updated_at=NOW();
+    VALUES (uid,r.email,crypt('Password123!',gen_salt('bf')),NOW(),
+      '{"provider":"email","providers":["email"]}',
+      json_build_object('full_name',r.full_name,'role','agent')::jsonb,
+      NOW(),NOW());
+
+    UPDATE public.profiles SET
+      full_name=r.full_name, role='agent', status='active',
+      verification_status='verified', country=r.country, city=r.city,
+      agent_type=r.agent_type, leagues=ARRAY[r.league], updated_at=NOW()
+    WHERE id=uid;
+
     INSERT INTO public.agent_profiles (user_id,agency_name,agent_type,country,nationality,is_public,updated_at)
     VALUES (uid,r.full_name||' Agency',r.agent_type,r.country,r.country,true,NOW());
   END LOOP;
@@ -108,24 +136,31 @@ DO $$
 DECLARE r RECORD; uid UUID;
 BEGIN
   FOR r IN SELECT * FROM (VALUES
-    ('David Martinez',   'david.martinez@sportbridge.test',      'Spain',        'Seville',         'Performance Analyst'),
-    ('Aisha Mohammed',   'aisha.mohammed@sportbridge.test',      'Nigeria',      'Abuja',           'Video Analyst'),
-    ('Liam OConnor',     'liam.oconnor@sportbridge.test',        'Ireland',      'Cork',            'Data Analyst'),
-    ('Yuki Tanaka',      'yuki.tanaka.analyst@sportbridge.test', 'Japan',        'Fukuoka',         'Recruitment Analyst'),
-    ('Isabelle Dupont',  'isabelle.dupont@sportbridge.test',     'France',       'Lyon',            'Tactical Analyst'),
-    ('Omar Khalil',      'omar.khalil@sportbridge.test',         'Jordan',       'Amman',           'Opposition Analyst'),
-    ('Sophia Andersson', 'sophia.andersson@sportbridge.test',    'Sweden',       'Gothenburg',      'Head of Analysis'),
-    ('Chen Wei',         'chen.wei@sportbridge.test',            'China',        'Shanghai',        'Data Analyst'),
-    ('Thabo Nkosi',      'thabo.nkosi@sportbridge.test',         'South Africa', 'Cape Town',       'Performance Analyst'),
-    ('Maria Costa',      'maria.costa@sportbridge.test',         'Brazil',       'Rio de Janeiro',  'Biomechanics Analyst')
+    ('David Martinez',   'david.martinez@sportbridge.test',      'Spain',        'Seville',        'Performance Analyst'),
+    ('Aisha Mohammed',   'aisha.mohammed@sportbridge.test',      'Nigeria',      'Abuja',          'Video Analyst'),
+    ('Liam OConnor',     'liam.oconnor@sportbridge.test',        'Ireland',      'Cork',           'Data Analyst'),
+    ('Yuki Tanaka',      'yuki.tanaka.analyst@sportbridge.test', 'Japan',        'Fukuoka',        'Recruitment Analyst'),
+    ('Isabelle Dupont',  'isabelle.dupont@sportbridge.test',     'France',       'Lyon',           'Tactical Analyst'),
+    ('Omar Khalil',      'omar.khalil@sportbridge.test',         'Jordan',       'Amman',          'Opposition Analyst'),
+    ('Sophia Andersson', 'sophia.andersson@sportbridge.test',    'Sweden',       'Gothenburg',     'Head of Analysis'),
+    ('Chen Wei',         'chen.wei@sportbridge.test',            'China',        'Shanghai',       'Data Analyst'),
+    ('Thabo Nkosi',      'thabo.nkosi@sportbridge.test',         'South Africa', 'Cape Town',      'Performance Analyst'),
+    ('Maria Costa',      'maria.costa@sportbridge.test',         'Brazil',       'Rio de Janeiro', 'Biomechanics Analyst')
   ) AS t(full_name,email,country,city,sub_role)
   LOOP
     uid := gen_random_uuid();
     INSERT INTO auth.users (id,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
-    VALUES (uid,r.email,crypt('Password123!',gen_salt('bf')),NOW(),'{"provider":"email","providers":["email"]}','{}',NOW(),NOW());
-    INSERT INTO public.profiles (id,email,full_name,role,status,verification_status,country,city,sub_roles,created_at,updated_at)
-    VALUES (uid,r.email,r.full_name,'sports_analyst','active','verified',r.country,r.city,ARRAY[r.sub_role],NOW(),NOW())
-    ON CONFLICT (id) DO UPDATE SET full_name=EXCLUDED.full_name,role='sports_analyst',status='active',verification_status='verified',country=EXCLUDED.country,city=EXCLUDED.city,sub_roles=EXCLUDED.sub_roles,updated_at=NOW();
+    VALUES (uid,r.email,crypt('Password123!',gen_salt('bf')),NOW(),
+      '{"provider":"email","providers":["email"]}',
+      json_build_object('full_name',r.full_name,'role','sports_analyst')::jsonb,
+      NOW(),NOW());
+
+    UPDATE public.profiles SET
+      full_name=r.full_name, role='sports_analyst', status='active',
+      verification_status='verified', country=r.country, city=r.city,
+      sub_roles=ARRAY[r.sub_role], updated_at=NOW()
+    WHERE id=uid;
+
     INSERT INTO public.coach_profiles (user_id,full_name,preferred_role,country,nationality,is_public,updated_at)
     VALUES (uid,r.full_name,r.sub_role,r.country,r.country,true,NOW());
   END LOOP;
@@ -136,25 +171,31 @@ DO $$
 DECLARE r RECORD; uid UUID;
 BEGIN
   FOR r IN SELECT * FROM (VALUES
-    ('FC Lagos Academy',          'admin.fclagos@sportbridge.test',    'Nigeria',     'Lagos',       'Premier League Nigeria'),
-    ('Barcelona Youth System',    'admin.barcayouth@sportbridge.test', 'Spain',       'Barcelona',   'La Masia'),
-    ('Manchester United Academy', 'admin.muacademy@sportbridge.test',  'England',     'Manchester',  'Premier League 2'),
-    ('Santos FC Academy',         'admin.santosfc@sportbridge.test',   'Brazil',      'Sao Paulo',   'Brasileiro Sub-20'),
-    ('Ajax Youth Academy',        'admin.ajaxacademy@sportbridge.test','Netherlands', 'Amsterdam',   'Eredivisie U21')
+    ('FC Lagos Academy',          'admin.fclagos@sportbridge.test',    'Nigeria',     'Lagos',      'Premier League Nigeria'),
+    ('Barcelona Youth System',    'admin.barcayouth@sportbridge.test', 'Spain',       'Barcelona',  'La Masia'),
+    ('Manchester United Academy', 'admin.muacademy@sportbridge.test',  'England',     'Manchester', 'Premier League 2'),
+    ('Santos FC Academy',         'admin.santosfc@sportbridge.test',   'Brazil',      'Sao Paulo',  'Brasileiro Sub-20'),
+    ('Ajax Youth Academy',        'admin.ajaxacademy@sportbridge.test','Netherlands', 'Amsterdam',  'Eredivisie U21')
   ) AS t(name,email,country,city,league)
   LOOP
     uid := gen_random_uuid();
     INSERT INTO auth.users (id,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
-    VALUES (uid,r.email,crypt('Password123!',gen_salt('bf')),NOW(),'{"provider":"email","providers":["email"]}','{}',NOW(),NOW());
-    INSERT INTO public.profiles (id,email,full_name,role,status,verification_status,country,city,created_at,updated_at)
-    VALUES (uid,r.email,r.name||' Admin','academy','active','verified',r.country,r.city,NOW(),NOW())
-    ON CONFLICT (id) DO UPDATE SET full_name=EXCLUDED.full_name,role='academy',status='active',verification_status='verified',country=EXCLUDED.country,city=EXCLUDED.city,updated_at=NOW();
+    VALUES (uid,r.email,crypt('Password123!',gen_salt('bf')),NOW(),
+      '{"provider":"email","providers":["email"]}',
+      json_build_object('full_name',r.name||' Admin','role','academy')::jsonb,
+      NOW(),NOW());
+
+    UPDATE public.profiles SET
+      full_name=r.name||' Admin', role='academy', status='active',
+      verification_status='verified', country=r.country, city=r.city, updated_at=NOW()
+    WHERE id=uid;
+
     INSERT INTO public.clubs (owner_id,club_name,country,city,league,is_verified,is_public,created_at,updated_at)
     VALUES (uid,r.name,r.country,r.city,r.league,true,true,NOW(),NOW());
   END LOOP;
 END $$;
 
--- ─── Summary ──────────────────────────────────────────────────────────────────
+-- ─── Final Summary ────────────────────────────────────────────────────────────
 SELECT
   'SEED COMPLETE' AS status,
   (SELECT COUNT(*) FROM auth.users   WHERE email LIKE '%@sportbridge.test') AS total_users,
