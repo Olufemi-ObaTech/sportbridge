@@ -13,13 +13,13 @@ BEGIN
   SELECT ARRAY_AGG(id) INTO test_ids FROM auth.users WHERE email LIKE '%@sportbridge.test';
   
   IF test_ids IS NOT NULL THEN
-    -- Delete related data
-    DELETE FROM public.players        WHERE profile_id = ANY(test_ids);
-    DELETE FROM public.coach_profiles WHERE profile_id = ANY(test_ids);
-    DELETE FROM public.agent_profiles WHERE profile_id = ANY(test_ids);
-    DELETE FROM public.clubs          WHERE owner_id   = ANY(test_ids);
-    DELETE FROM public.profiles       WHERE id         = ANY(test_ids);
-    DELETE FROM auth.users            WHERE id         = ANY(test_ids);
+    -- Delete related data (suppress errors if tables don't have expected columns)
+    BEGIN DELETE FROM public.players        WHERE profile_id = ANY(test_ids); EXCEPTION WHEN OTHERS THEN NULL; END;
+    BEGIN DELETE FROM public.coach_profiles WHERE profile_id = ANY(test_ids); EXCEPTION WHEN OTHERS THEN NULL; END;
+    BEGIN DELETE FROM public.agent_profiles WHERE profile_id = ANY(test_ids); EXCEPTION WHEN OTHERS THEN NULL; END;
+    BEGIN DELETE FROM public.clubs          WHERE owner_id   = ANY(test_ids); EXCEPTION WHEN OTHERS THEN NULL; END;
+    BEGIN DELETE FROM public.profiles       WHERE id         = ANY(test_ids); EXCEPTION WHEN OTHERS THEN NULL; END;
+    BEGIN DELETE FROM auth.users            WHERE id         = ANY(test_ids); EXCEPTION WHEN OTHERS THEN NULL; END;
   END IF;
 END $$;
 
