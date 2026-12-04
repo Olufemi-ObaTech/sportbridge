@@ -62,22 +62,22 @@ DO $$
 DECLARE r RECORD; uid UUID;
 BEGIN
   FOR r IN SELECT * FROM (VALUES
-    ('Roberto Mancini Jr', 'roberto.mancini@sportbridge.test',  'Italy',        'Rome',         'Head Coach',                    'UEFA Pro License'),
-    ('Sarah Thompson',     'sarah.thompson@sportbridge.test',   'England',      'Manchester',   'Assistant Coach',               'UEFA A License'),
-    ('Diego Fernandez',    'diego.fernandez@sportbridge.test',  'Spain',        'Madrid',       'Goalkeeping Coach',             'UEFA B License'),
-    ('Akira Yamamoto',     'akira.yamamoto@sportbridge.test',   'Japan',        'Yokohama',     'Fitness Coach',                 'AFC A License'),
-    ('Elena Popescu',      'elena.popescu@sportbridge.test',    'Romania',      'Bucharest',    'Youth Academy Coach',           'UEFA B License'),
-    ('Mohamed El-Sayed',   'mohamed.elsayed@sportbridge.test',  'Egypt',        'Alexandria',   'Set-Piece Coach',               'CAF A License'),
-    ('Carla Gonzalez',     'carla.gonzalez@sportbridge.test',   'Mexico',       'Guadalajara',  'Strength & Conditioning Coach', 'CONCACAF B License'),
-    ('Patrick OBrien',     'patrick.obrien@sportbridge.test',   'Ireland',      'Dublin',       'First Team Manager',            'UEFA Pro License'),
-    ('Leila Mansour',      'leila.mansour@sportbridge.test',    'Lebanon',      'Beirut',       'Under-23 Manager',              'AFC B License'),
-    ('Hans Mueller',       'hans.mueller@sportbridge.test',     'Germany',      'Berlin',       'Sporting Director',             'UEFA Pro License'),
-    ('Grace Nkomo',        'grace.nkomo@sportbridge.test',      'South Africa', 'Johannesburg', 'Womens Team Coach',             'CAF A License'),
-    ('Ravi Patel',         'ravi.patel@sportbridge.test',       'India',        'Mumbai',       'Elite Development Coach',       'AFC C License'),
-    ('Olga Ivanova',       'olga.ivanova@sportbridge.test',     'Ukraine',      'Kyiv',         'Sport Psychologist',            'UEFA B License'),
-    ('Santiago Ramirez',   'santiago.ramirez@sportbridge.test', 'Colombia',     'Bogota',       'Technical Director',            'CONMEBOL Pro License'),
-    ('Yuki Sato',          'yuki.sato@sportbridge.test',        'Japan',        'Nagoya',       'U18 Coach',                     'AFC B License')
-  ) AS t(full_name,email,country,city,preferred_role,coaching_licence)
+    ('Roberto Mancini Jr', 'roberto.mancini@sportbridge.test',  'Italy',        'Rome',         'Head Coach'),
+    ('Sarah Thompson',     'sarah.thompson@sportbridge.test',   'England',      'Manchester',   'Assistant Coach'),
+    ('Diego Fernandez',    'diego.fernandez@sportbridge.test',  'Spain',        'Madrid',       'Goalkeeping Coach'),
+    ('Akira Yamamoto',     'akira.yamamoto@sportbridge.test',   'Japan',        'Yokohama',     'Fitness Coach'),
+    ('Elena Popescu',      'elena.popescu@sportbridge.test',    'Romania',      'Bucharest',    'Youth Academy Coach'),
+    ('Mohamed El-Sayed',   'mohamed.elsayed@sportbridge.test',  'Egypt',        'Alexandria',   'Set-Piece Coach'),
+    ('Carla Gonzalez',     'carla.gonzalez@sportbridge.test',   'Mexico',       'Guadalajara',  'Strength & Conditioning Coach'),
+    ('Patrick OBrien',     'patrick.obrien@sportbridge.test',   'Ireland',      'Dublin',       'First Team Manager'),
+    ('Leila Mansour',      'leila.mansour@sportbridge.test',    'Lebanon',      'Beirut',       'Under-23 Manager'),
+    ('Hans Mueller',       'hans.mueller@sportbridge.test',     'Germany',      'Berlin',       'Sporting Director'),
+    ('Grace Nkomo',        'grace.nkomo@sportbridge.test',      'South Africa', 'Johannesburg', 'Womens Team Coach'),
+    ('Ravi Patel',         'ravi.patel@sportbridge.test',       'India',        'Mumbai',       'Elite Development Coach'),
+    ('Olga Ivanova',       'olga.ivanova@sportbridge.test',     'Ukraine',      'Kyiv',         'Sport Psychologist'),
+    ('Santiago Ramirez',   'santiago.ramirez@sportbridge.test', 'Colombia',     'Bogota',       'Technical Director'),
+    ('Yuki Sato',          'yuki.sato@sportbridge.test',        'Japan',        'Nagoya',       'U18 Coach')
+  ) AS t(full_name,email,country,city,preferred_role)
   LOOP
     uid := gen_random_uuid();
     INSERT INTO auth.users (id,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
@@ -91,8 +91,8 @@ BEGIN
       verification_status='verified', country=r.country, city=r.city, updated_at=NOW()
     WHERE id=uid;
 
-    INSERT INTO public.coach_profiles (user_id,full_name,preferred_role,coaching_licence,country,nationality,is_public,updated_at)
-    VALUES (uid,r.full_name,r.preferred_role,r.coaching_licence,r.country,r.country,true,NOW());
+    INSERT INTO public.coach_profiles (user_id,full_name,preferred_role,nationality,is_public,updated_at)
+    VALUES (uid,r.full_name,r.preferred_role,r.country,true,NOW());
   END LOOP;
 END $$;
 
@@ -126,8 +126,8 @@ BEGIN
       agent_type=r.agent_type, leagues=ARRAY[r.league], updated_at=NOW()
     WHERE id=uid;
 
-    INSERT INTO public.agent_profiles (user_id,agency_name,agent_type,country,nationality,is_public,updated_at)
-    VALUES (uid,r.full_name||' Agency',r.agent_type,r.country,r.country,true,NOW());
+    INSERT INTO public.agent_profiles (user_id,agency_name,agent_type,nationality,is_public,updated_at)
+    VALUES (uid,r.full_name||' Agency',r.agent_type,r.country,true,NOW());
   END LOOP;
 END $$;
 
@@ -161,8 +161,8 @@ BEGIN
       sub_roles=ARRAY[r.sub_role], updated_at=NOW()
     WHERE id=uid;
 
-    INSERT INTO public.coach_profiles (user_id,full_name,preferred_role,country,nationality,is_public,updated_at)
-    VALUES (uid,r.full_name,r.sub_role,r.country,r.country,true,NOW());
+    INSERT INTO public.coach_profiles (user_id,full_name,preferred_role,nationality,is_public,updated_at)
+    VALUES (uid,r.full_name,r.sub_role,r.country,true,NOW());
   END LOOP;
 END $$;
 
