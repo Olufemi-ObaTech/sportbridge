@@ -795,8 +795,8 @@ function PlayerDashboard({ supabase, user, profile }) {
               <Field label="Availability">
                 <select className="form-select" value={draft.availability} onChange={upd('availability')}>
                   <option value="available_now">Available Now</option>
-                  <option value="available_jan_2026">Available Jan 2026</option>
-                  <option value="available_jul_2026">Available Jul 2026</option>
+                  <option value="available_jan_2027">Available Jan 2027</option>
+                  <option value="available_jul_2027">Available Jul 2027</option>
                   <option value="under_contract">Under Contract</option>
                 </select>
               </Field>
