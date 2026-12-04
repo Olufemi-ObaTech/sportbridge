@@ -199,10 +199,10 @@ BEGIN
       verification_status='verified', country=r.country, city=r.city, updated_at=NOW()
     WHERE id=uid;
 
-    INSERT INTO public.clubs (owner_id,club_name,country,city,league,is_verified,is_public,created_at,updated_at)
-    VALUES (uid,r.name,r.country,r.city,r.league,true,true,NOW(),NOW())
+    INSERT INTO public.clubs (owner_id,name,country,is_verified,is_public,created_at,updated_at)
+    VALUES (uid,r.name,r.country,true,true,NOW(),NOW())
     ON CONFLICT (owner_id) DO UPDATE SET
-      club_name=EXCLUDED.club_name, league=EXCLUDED.league, updated_at=NOW();
+      name=EXCLUDED.name, updated_at=NOW();
   END LOOP;
 END $$;
 
