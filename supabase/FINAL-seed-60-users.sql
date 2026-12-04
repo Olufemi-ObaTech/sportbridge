@@ -200,8 +200,7 @@ BEGIN
     WHERE id=uid;
 
     INSERT INTO public.clubs (owner_id,name,country,status,created_at,updated_at)
-    VALUES (uid,r.name,r.country,'active',NOW(),NOW())
-    ON CONFLICT (owner_id) DO UPDATE SET name=EXCLUDED.name, updated_at=NOW();
+    VALUES (uid,r.name,r.country,'active',NOW(),NOW());
   END LOOP;
 END $$;
 
