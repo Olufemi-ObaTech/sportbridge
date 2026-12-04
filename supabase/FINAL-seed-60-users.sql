@@ -1,26 +1,10 @@
 -- =============================================================================
 -- SportBridge — FINAL Seed 60 Mixed Users (Correct Column Names)
+-- RUN STEP1-cleanup.sql FIRST, then run this
 -- Run in: https://supabase.com/dashboard/project/qnueqhlxmtkvecppygrk/sql/new
 -- =============================================================================
 
--- ─── STEP 1: Clean up all test users ──────────────────────────────────────────
--- Disable FK checks temporarily for clean deletion
-SET session_replication_role = replica;
-
-DELETE FROM public.players WHERE profile_id IN (SELECT id FROM auth.users WHERE email LIKE '%@sportbridge.test');
-DELETE FROM public.coach_profiles WHERE user_id IN (SELECT id FROM auth.users WHERE email LIKE '%@sportbridge.test');
-DELETE FROM public.agent_profiles WHERE user_id IN (SELECT id FROM auth.users WHERE email LIKE '%@sportbridge.test');
-DELETE FROM public.clubs WHERE owner_id IN (SELECT id FROM auth.users WHERE email LIKE '%@sportbridge.test');
-DELETE FROM public.conversations WHERE initiator_id IN (SELECT id FROM auth.users WHERE email LIKE '%@sportbridge.test') OR recipient_id IN (SELECT id FROM auth.users WHERE email LIKE '%@sportbridge.test');
-DELETE FROM public.messages WHERE sender_id IN (SELECT id FROM auth.users WHERE email LIKE '%@sportbridge.test');
-DELETE FROM public.verification_requests WHERE user_id IN (SELECT id FROM auth.users WHERE email LIKE '%@sportbridge.test');
-DELETE FROM public.profiles WHERE email LIKE '%@sportbridge.test';
-DELETE FROM auth.users WHERE email LIKE '%@sportbridge.test';
-
--- Re-enable FK checks
-SET session_replication_role = DEFAULT;
-
--- ─── STEP 2: Seed 20 PLAYERS ──────────────────────────────────────────────────
+-- ─── Seed 20 PLAYERS ──────────────────────────────────────────────────────────
 DO $$
 DECLARE r RECORD; uid UUID;
 BEGIN
@@ -57,7 +41,7 @@ BEGIN
   END LOOP;
 END $$;
 
--- ─── STEP 3: Seed 15 COACHES ──────────────────────────────────────────────────
+-- ─── Seed 15 COACHES ──────────────────────────────────────────────────────────
 DO $$
 DECLARE r RECORD; uid UUID;
 BEGIN
@@ -90,7 +74,7 @@ BEGIN
   END LOOP;
 END $$;
 
--- ─── STEP 4: Seed 10 AGENTS ───────────────────────────────────────────────────
+-- ─── Seed 10 AGENTS ───────────────────────────────────────────────────────────
 DO $$
 DECLARE r RECORD; uid UUID;
 BEGIN
@@ -118,7 +102,7 @@ BEGIN
   END LOOP;
 END $$;
 
--- ─── STEP 5: Seed 10 SPORTS ANALYSTS ──────────────────────────────────────────
+-- ─── Seed 10 SPORTS ANALYSTS ──────────────────────────────────────────────────
 DO $$
 DECLARE r RECORD; uid UUID;
 BEGIN
@@ -146,7 +130,7 @@ BEGIN
   END LOOP;
 END $$;
 
--- ─── STEP 6: Seed 5 ACADEMIES / CLUBS ─────────────────────────────────────────
+-- ─── Seed 5 ACADEMIES / CLUBS ─────────────────────────────────────────────────
 DO $$
 DECLARE r RECORD; uid UUID;
 BEGIN
@@ -168,7 +152,7 @@ BEGIN
   END LOOP;
 END $$;
 
--- ─── STEP 7: Final Summary ────────────────────────────────────────────────────
+-- ─── Final Summary ────────────────────────────────────────────────────────────
 SELECT
   'SEED COMPLETE' AS status,
   (SELECT COUNT(*) FROM auth.users WHERE email LIKE '%@sportbridge.test') AS total_users,
