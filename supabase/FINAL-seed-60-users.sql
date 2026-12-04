@@ -92,7 +92,10 @@ BEGIN
     WHERE id=uid;
 
     INSERT INTO public.coach_profiles (user_id,full_name,preferred_role,nationality,is_public,updated_at)
-    VALUES (uid,r.full_name,r.preferred_role,r.country,true,NOW());
+    VALUES (uid,r.full_name,r.preferred_role,r.country,true,NOW())
+    ON CONFLICT (user_id) DO UPDATE SET
+      full_name=EXCLUDED.full_name, preferred_role=EXCLUDED.preferred_role,
+      nationality=EXCLUDED.nationality, is_public=true, updated_at=NOW();
   END LOOP;
 END $$;
 
@@ -127,7 +130,10 @@ BEGIN
     WHERE id=uid;
 
     INSERT INTO public.agent_profiles (user_id,agency_name,agent_type,nationality,is_public,updated_at)
-    VALUES (uid,r.full_name||' Agency',r.agent_type,r.country,true,NOW());
+    VALUES (uid,r.full_name||' Agency',r.agent_type,r.country,true,NOW())
+    ON CONFLICT (user_id) DO UPDATE SET
+      agency_name=EXCLUDED.agency_name, agent_type=EXCLUDED.agent_type,
+      nationality=EXCLUDED.nationality, is_public=true, updated_at=NOW();
   END LOOP;
 END $$;
 
@@ -162,7 +168,10 @@ BEGIN
     WHERE id=uid;
 
     INSERT INTO public.coach_profiles (user_id,full_name,preferred_role,nationality,is_public,updated_at)
-    VALUES (uid,r.full_name,r.sub_role,r.country,true,NOW());
+    VALUES (uid,r.full_name,r.sub_role,r.country,true,NOW())
+    ON CONFLICT (user_id) DO UPDATE SET
+      full_name=EXCLUDED.full_name, preferred_role=EXCLUDED.preferred_role,
+      nationality=EXCLUDED.nationality, is_public=true, updated_at=NOW();
   END LOOP;
 END $$;
 
@@ -191,7 +200,9 @@ BEGIN
     WHERE id=uid;
 
     INSERT INTO public.clubs (owner_id,club_name,country,city,league,is_verified,is_public,created_at,updated_at)
-    VALUES (uid,r.name,r.country,r.city,r.league,true,true,NOW(),NOW());
+    VALUES (uid,r.name,r.country,r.city,r.league,true,true,NOW(),NOW())
+    ON CONFLICT (owner_id) DO UPDATE SET
+      club_name=EXCLUDED.club_name, league=EXCLUDED.league, updated_at=NOW();
   END LOOP;
 END $$;
 
