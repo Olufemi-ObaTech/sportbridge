@@ -1,10 +1,10 @@
 -- =============================================================================
--- SportBridge — FINAL Seed 60 Mixed Users (Correct Column Names)
--- RUN STEP1-cleanup.sql FIRST, then run this
--- Run in: https://supabase.com/dashboard/project/qnueqhlxmtkvecppygrk/sql/new
+-- SportBridge — FINAL Seed 60 Mixed Users
+-- RUN STEP1-cleanup.sql FIRST (must show 0,0), then run this file
+-- Uses ON CONFLICT DO UPDATE on profiles to handle auto-created rows from trigger
 -- =============================================================================
 
--- ─── Seed 20 PLAYERS ──────────────────────────────────────────────────────────
+-- ─── 20 PLAYERS ───────────────────────────────────────────────────────────────
 DO $$
 DECLARE r RECORD; uid UUID;
 BEGIN
@@ -34,14 +34,21 @@ BEGIN
     uid := gen_random_uuid();
     INSERT INTO auth.users (id,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
     VALUES (uid,r.email,crypt('Password123!',gen_salt('bf')),NOW(),'{"provider":"email","providers":["email"]}','{}',NOW(),NOW());
+
     INSERT INTO public.profiles (id,email,full_name,role,status,verification_status,country,city,created_at,updated_at)
-    VALUES (uid,r.email,r.full_name,'player','active','verified',r.country,r.city,NOW(),NOW());
+    VALUES (uid,r.email,r.full_name,'player','active','verified',r.country,r.city,NOW(),NOW())
+    ON CONFLICT (id) DO UPDATE SET
+      email=EXCLUDED.email, full_name=EXCLUDED.full_name, role='player',
+      status='active', verification_status='verified',
+      country=EXCLUDED.country, city=EXCLUDED.city, updated_at=NOW();
+
     INSERT INTO public.players (profile_id,display_name,position,age,height_cm,foot,preferred_foot,country,nationality,availability,is_public,updated_at)
-    VALUES (uid,r.full_name,r.position,r.age::INT,r.height_cm::INT,r.foot,r.foot,r.country,r.country,r.availability,true,NOW());
+    VALUES (uid,r.full_name,r.position,r.age::INT,r.height_cm::INT,r.foot,r.foot,r.country,r.country,r.availability,true,NOW())
+    ON CONFLICT (profile_id) DO UPDATE SET position=EXCLUDED.position, updated_at=NOW();
   END LOOP;
 END $$;
 
--- ─── Seed 15 COACHES ──────────────────────────────────────────────────────────
+-- ─── 15 COACHES ───────────────────────────────────────────────────────────────
 DO $$
 DECLARE r RECORD; uid UUID;
 BEGIN
@@ -66,15 +73,21 @@ BEGIN
     uid := gen_random_uuid();
     INSERT INTO auth.users (id,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
     VALUES (uid,r.email,crypt('Password123!',gen_salt('bf')),NOW(),'{"provider":"email","providers":["email"]}','{}',NOW(),NOW());
+
     INSERT INTO public.profiles (id,email,full_name,role,status,verification_status,country,city,created_at,updated_at)
-    VALUES (uid,r.email,r.full_name,'coach','active','verified',r.country,r.city,NOW(),NOW());
-    -- coach_profiles uses user_id not profile_id
+    VALUES (uid,r.email,r.full_name,'coach','active','verified',r.country,r.city,NOW(),NOW())
+    ON CONFLICT (id) DO UPDATE SET
+      email=EXCLUDED.email, full_name=EXCLUDED.full_name, role='coach',
+      status='active', verification_status='verified',
+      country=EXCLUDED.country, city=EXCLUDED.city, updated_at=NOW();
+
     INSERT INTO public.coach_profiles (user_id,full_name,preferred_role,coaching_licence,country,nationality,is_public,updated_at)
-    VALUES (uid,r.full_name,r.preferred_role,r.coaching_licence,r.country,r.country,true,NOW());
+    VALUES (uid,r.full_name,r.preferred_role,r.coaching_licence,r.country,r.country,true,NOW())
+    ON CONFLICT (user_id) DO UPDATE SET preferred_role=EXCLUDED.preferred_role, updated_at=NOW();
   END LOOP;
 END $$;
 
--- ─── Seed 10 AGENTS ───────────────────────────────────────────────────────────
+-- ─── 10 AGENTS ────────────────────────────────────────────────────────────────
 DO $$
 DECLARE r RECORD; uid UUID;
 BEGIN
@@ -94,15 +107,22 @@ BEGIN
     uid := gen_random_uuid();
     INSERT INTO auth.users (id,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
     VALUES (uid,r.email,crypt('Password123!',gen_salt('bf')),NOW(),'{"provider":"email","providers":["email"]}','{}',NOW(),NOW());
+
     INSERT INTO public.profiles (id,email,full_name,role,status,verification_status,country,city,agent_type,leagues,created_at,updated_at)
-    VALUES (uid,r.email,r.full_name,'agent','active','verified',r.country,r.city,r.agent_type,ARRAY[r.league],NOW(),NOW());
-    -- agent_profiles uses user_id not profile_id
+    VALUES (uid,r.email,r.full_name,'agent','active','verified',r.country,r.city,r.agent_type,ARRAY[r.league],NOW(),NOW())
+    ON CONFLICT (id) DO UPDATE SET
+      email=EXCLUDED.email, full_name=EXCLUDED.full_name, role='agent',
+      status='active', verification_status='verified',
+      country=EXCLUDED.country, city=EXCLUDED.city,
+      agent_type=EXCLUDED.agent_type, leagues=EXCLUDED.leagues, updated_at=NOW();
+
     INSERT INTO public.agent_profiles (user_id,agency_name,agent_type,country,nationality,is_public,updated_at)
-    VALUES (uid,r.full_name||' Agency',r.agent_type,r.country,r.country,true,NOW());
+    VALUES (uid,r.full_name||' Agency',r.agent_type,r.country,r.country,true,NOW())
+    ON CONFLICT (user_id) DO UPDATE SET agent_type=EXCLUDED.agent_type, updated_at=NOW();
   END LOOP;
 END $$;
 
--- ─── Seed 10 SPORTS ANALYSTS ──────────────────────────────────────────────────
+-- ─── 10 SPORTS ANALYSTS ───────────────────────────────────────────────────────
 DO $$
 DECLARE r RECORD; uid UUID;
 BEGIN
@@ -122,15 +142,22 @@ BEGIN
     uid := gen_random_uuid();
     INSERT INTO auth.users (id,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
     VALUES (uid,r.email,crypt('Password123!',gen_salt('bf')),NOW(),'{"provider":"email","providers":["email"]}','{}',NOW(),NOW());
+
     INSERT INTO public.profiles (id,email,full_name,role,status,verification_status,country,city,sub_roles,created_at,updated_at)
-    VALUES (uid,r.email,r.full_name,'sports_analyst','active','verified',r.country,r.city,ARRAY[r.sub_role],NOW(),NOW());
-    -- sports_analyst also uses coach_profiles table with user_id
+    VALUES (uid,r.email,r.full_name,'sports_analyst','active','verified',r.country,r.city,ARRAY[r.sub_role],NOW(),NOW())
+    ON CONFLICT (id) DO UPDATE SET
+      email=EXCLUDED.email, full_name=EXCLUDED.full_name, role='sports_analyst',
+      status='active', verification_status='verified',
+      country=EXCLUDED.country, city=EXCLUDED.city,
+      sub_roles=EXCLUDED.sub_roles, updated_at=NOW();
+
     INSERT INTO public.coach_profiles (user_id,full_name,preferred_role,country,nationality,is_public,updated_at)
-    VALUES (uid,r.full_name,r.sub_role,r.country,r.country,true,NOW());
+    VALUES (uid,r.full_name,r.sub_role,r.country,r.country,true,NOW())
+    ON CONFLICT (user_id) DO UPDATE SET preferred_role=EXCLUDED.preferred_role, updated_at=NOW();
   END LOOP;
 END $$;
 
--- ─── Seed 5 ACADEMIES / CLUBS ─────────────────────────────────────────────────
+-- ─── 5 ACADEMIES / CLUBS ──────────────────────────────────────────────────────
 DO $$
 DECLARE r RECORD; uid UUID;
 BEGIN
@@ -145,19 +172,26 @@ BEGIN
     uid := gen_random_uuid();
     INSERT INTO auth.users (id,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
     VALUES (uid,r.email,crypt('Password123!',gen_salt('bf')),NOW(),'{"provider":"email","providers":["email"]}','{}',NOW(),NOW());
+
     INSERT INTO public.profiles (id,email,full_name,role,status,verification_status,country,city,created_at,updated_at)
-    VALUES (uid,r.email,r.name||' Admin','academy','active','verified',r.country,r.city,NOW(),NOW());
+    VALUES (uid,r.email,r.name||' Admin','academy','active','verified',r.country,r.city,NOW(),NOW())
+    ON CONFLICT (id) DO UPDATE SET
+      email=EXCLUDED.email, full_name=EXCLUDED.full_name, role='academy',
+      status='active', verification_status='verified',
+      country=EXCLUDED.country, city=EXCLUDED.city, updated_at=NOW();
+
     INSERT INTO public.clubs (owner_id,club_name,country,city,league,is_verified,is_public,created_at,updated_at)
-    VALUES (uid,r.name,r.country,r.city,r.league,true,true,NOW(),NOW());
+    VALUES (uid,r.name,r.country,r.city,r.league,true,true,NOW(),NOW())
+    ON CONFLICT (owner_id) DO UPDATE SET club_name=EXCLUDED.club_name, updated_at=NOW();
   END LOOP;
 END $$;
 
 -- ─── Final Summary ────────────────────────────────────────────────────────────
 SELECT
   'SEED COMPLETE' AS status,
-  (SELECT COUNT(*) FROM auth.users WHERE email LIKE '%@sportbridge.test') AS total_users,
-  (SELECT COUNT(*) FROM public.profiles WHERE role='player') AS players,
-  (SELECT COUNT(*) FROM public.profiles WHERE role='coach') AS coaches,
-  (SELECT COUNT(*) FROM public.profiles WHERE role='agent') AS agents,
+  (SELECT COUNT(*) FROM auth.users   WHERE email LIKE '%@sportbridge.test') AS total_users,
+  (SELECT COUNT(*) FROM public.profiles WHERE role='player')         AS players,
+  (SELECT COUNT(*) FROM public.profiles WHERE role='coach')          AS coaches,
+  (SELECT COUNT(*) FROM public.profiles WHERE role='agent')          AS agents,
   (SELECT COUNT(*) FROM public.profiles WHERE role='sports_analyst') AS analysts,
-  (SELECT COUNT(*) FROM public.profiles WHERE role='academy') AS academies;
+  (SELECT COUNT(*) FROM public.profiles WHERE role='academy')        AS academies;
