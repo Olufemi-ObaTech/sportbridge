@@ -36,12 +36,99 @@ const ALL_ROLES = ['player', 'coach', 'agent', 'academy', 'sports_analyst', 'sup
 
 const POSITIONS_FOOTBALL = FOOTBALL_POSITIONS
 const COUNTRIES = [
-  'Nigeria','Ghana','South Africa','Kenya','Egypt','Senegal',"Côte d'Ivoire",'Cameroon',
-  'Morocco','England','France','Germany','Spain','Portugal','Italy','Brazil',
-  'Argentina','USA','Japan','South Korea','Saudi Arabia','Qatar','UAE',
-  'Netherlands','Belgium','Turkey','Australia','Serbia','Poland','Greece',
-  'Ukraine','Algeria','Mexico','Colombia','Norway','Iran','Portugal','Other',
+  // Africa
+  'Nigeria','Ghana','South Africa','Kenya','Egypt','Senegal','Cameroon',
+  "Cote d'Ivoire",'Morocco','Algeria','Tunisia','Ethiopia','Tanzania',
+  'Uganda','Rwanda','Zambia','Zimbabwe','Mozambique','Angola',
+  'Sudan','Mali','Burkina Faso','Guinea','Benin','Togo','Congo DR','Gabon',
+  // Europe
+  'England','France','Germany','Spain','Portugal','Italy','Netherlands',
+  'Belgium','Turkey','Poland','Ukraine','Greece','Serbia','Norway',
+  'Sweden','Denmark','Switzerland','Austria','Czech Republic','Romania',
+  'Hungary','Croatia','Finland','Scotland','Wales','Ireland','Russia',
+  // Americas
+  'Brazil','Argentina','USA','Mexico','Colombia','Uruguay','Chile',
+  'Peru','Ecuador','Venezuela','Canada','Jamaica','Trinidad and Tobago',
+  // Asia & Middle East
+  'Japan','South Korea','China','India','Saudi Arabia','Qatar','UAE',
+  'Iran','Jordan','Lebanon','Kuwait','Bahrain','Indonesia','Thailand',
+  'Vietnam','Philippines','Malaysia','Singapore','Pakistan',
+  // Oceania
+  'Australia','New Zealand',
+  // Other — user types their own
+  'Other',
 ]
+
+const CITIES_BY_COUNTRY = {
+  'Nigeria':['Lagos','Abuja','Kano','Ibadan','Port Harcourt','Benin City','Kaduna','Enugu','Owerri','Warri','Calabar','Uyo','Abeokuta','Ilorin','Jos'],
+  'Ghana':['Accra','Kumasi','Tamale','Cape Coast','Takoradi','Tema'],
+  'South Africa':['Johannesburg','Cape Town','Durban','Pretoria','Port Elizabeth','Soweto'],
+  'Kenya':['Nairobi','Mombasa','Kisumu','Nakuru','Eldoret'],
+  'Egypt':['Cairo','Alexandria','Giza','Luxor','Aswan'],
+  'Senegal':['Dakar','Touba','Thies','Saint-Louis'],
+  'Cameroon':['Yaounde','Douala','Bamenda','Garoua'],
+  'Morocco':['Casablanca','Rabat','Fes','Marrakech','Agadir','Tangier'],
+  'Algeria':['Algiers','Oran','Constantine','Annaba'],
+  'England':['London','Manchester','Birmingham','Liverpool','Leeds','Newcastle','Sheffield','Bristol','Leicester'],
+  'France':['Paris','Lyon','Marseille','Toulouse','Nice','Nantes','Bordeaux','Lille'],
+  'Germany':['Berlin','Munich','Hamburg','Cologne','Frankfurt','Stuttgart','Dortmund','Leipzig'],
+  'Spain':['Madrid','Barcelona','Valencia','Seville','Bilbao','Malaga','Zaragoza'],
+  'Portugal':['Lisbon','Porto','Braga','Coimbra','Faro'],
+  'Italy':['Rome','Milan','Naples','Turin','Florence','Venice','Bologna'],
+  'Netherlands':['Amsterdam','Rotterdam','The Hague','Utrecht','Eindhoven'],
+  'Belgium':['Brussels','Antwerp','Ghent','Bruges','Liege'],
+  'Turkey':['Istanbul','Ankara','Izmir','Bursa','Antalya'],
+  'Poland':['Warsaw','Krakow','Lodz','Wroclaw','Poznan'],
+  'Ukraine':['Kyiv','Kharkiv','Odessa','Lviv','Dnipro'],
+  'Brazil':['Sao Paulo','Rio de Janeiro','Brasilia','Salvador','Fortaleza','Belo Horizonte','Curitiba','Recife'],
+  'Argentina':['Buenos Aires','Cordoba','Rosario','Mendoza','La Plata'],
+  'USA':['New York','Los Angeles','Chicago','Houston','Miami','Atlanta','Dallas','Boston','Philadelphia'],
+  'Mexico':['Mexico City','Guadalajara','Monterrey','Tijuana','Puebla'],
+  'Colombia':['Bogota','Medellin','Cali','Barranquilla','Cartagena'],
+  'Japan':['Tokyo','Osaka','Yokohama','Nagoya','Sapporo','Fukuoka','Kobe'],
+  'South Korea':['Seoul','Busan','Incheon','Daegu','Daejeon'],
+  'China':['Beijing','Shanghai','Guangzhou','Shenzhen','Chengdu','Wuhan'],
+  'India':['Mumbai','Delhi','Bangalore','Chennai','Kolkata','Hyderabad','Pune'],
+  'Saudi Arabia':['Riyadh','Jeddah','Mecca','Medina','Dammam'],
+  'UAE':['Dubai','Abu Dhabi','Sharjah','Ajman'],
+  'Qatar':['Doha','Al Rayyan','Lusail'],
+  'Australia':['Sydney','Melbourne','Brisbane','Perth','Adelaide'],
+  'Other':[],
+}
+
+// Smart country select — shows free-text input when "Other" selected
+function CountrySelect({ value, onChange, id }) {
+  return (
+    <select className="form-select" value={value} onChange={e => onChange(e.target.value)} id={id}>
+      <option value="">— Select country —</option>
+      {COUNTRIES.map(c => <option key={c} value={c}>{c}</option>)}
+      {(value === 'Other' || (value && !COUNTRIES.includes(value))) && (
+        <input className="form-control mt-1" placeholder="Type your country" value={value === 'Other' ? '' : value} onChange={e => onChange(e.target.value)} />
+      )}
+    </select>
+  )
+}
+
+// Smart city field — dropdown of known cities + free text option
+function CityInput({ country, value, onChange }) {
+  const cities = CITIES_BY_COUNTRY[country] || []
+  if (!country || cities.length === 0) {
+    return <input className="form-control" value={value} onChange={e => onChange(e.target.value)} placeholder="Enter your city" />
+  }
+  const isCustom = value && !cities.includes(value)
+  return (
+    <div className="d-flex flex-column gap-1">
+      <select className="form-select" value={isCustom ? '__other__' : (value || '')} onChange={e => { if (e.target.value === '__other__') onChange(''); else onChange(e.target.value) }}>
+        <option value="">— Select city —</option>
+        {cities.map(c => <option key={c} value={c}>{c}</option>)}
+        <option value="__other__">Other (type below)</option>
+      </select>
+      {(isCustom || value === '') && (
+        <input className="form-control" value={isCustom ? value : ''} onChange={e => onChange(e.target.value)} placeholder="Type your city" />
+      )}
+    </div>
+  )
+}
 
 // ——— shared UI helpers ————————————————————————————————————————————————————————
 
@@ -774,16 +861,16 @@ function PlayerDashboard({ supabase, user, profile }) {
               <Field label="Height (cm)"><input className="form-control" type="number" min="100" max="250" value={draft.height_cm} onChange={upd('height_cm')} placeholder="e.g. 180" /></Field>
               <Field label="Weight (kg)"><input className="form-control" type="number" min="30" max="200" value={draft.weight_kg} onChange={upd('weight_kg')} placeholder="e.g. 75" /></Field>
               <Field label="Nationality">
-                <select className="form-select" value={draft.nationality} onChange={upd('nationality')}>
-                  <option value="">— Select —</option>
-                  {COUNTRIES.map((c) => <option key={c} value={c}>{c}</option>)}
-                </select>
+                <CountrySelect value={draft.nationality} onChange={v => setDraft(d => ({...d, nationality: v}))} />
               </Field>
               <Field label="Country (based in)">
                 <select className="form-select" value={draft.country} onChange={upd('country')}>
                   <option value="">— Select —</option>
                   {COUNTRIES.map((c) => <option key={c} value={c}>{c}</option>)}
                 </select>
+                {(draft.country === 'Other' || (draft.country && !COUNTRIES.includes(draft.country))) && (
+                  <input className="form-control mt-1" placeholder="Type your country" value={COUNTRIES.includes(draft.country) ? '' : draft.country} onChange={e => setDraft(d => ({...d, country: e.target.value}))} />
+                )}
               </Field>
               <Field label="Region">
                 <select className="form-select" value={draft.region ?? ''} onChange={upd('region')}>
