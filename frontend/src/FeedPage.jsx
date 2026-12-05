@@ -568,7 +568,7 @@ export default function FeedPage({ supabase, user, onSignup }) {
     if (replace) setFeedError('')
 
     const profileJoin = user ? `, author_profile:profiles!author_id (full_name, role)` : ''
-    const badgeJoin = ', author_badge:public_profile_badges(role, verification_status, verification_badge)'
+    const badgeJoin = `, author_badge:profiles!author_id(role, verification_status)`
     const commentJoin = user ? `, author:profiles!user_id (full_name)` : ''
 
     let q = supabase.from('feed_posts')
