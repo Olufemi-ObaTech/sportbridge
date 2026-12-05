@@ -1343,7 +1343,7 @@ function App() {
                             style={{ color: '#071a3d' }}
                             onClick={() => { setView('dashboard'); window.scrollTo(0, 0) }}>
                             <i className="bi bi-grid-1x2-fill me-1" aria-hidden="true" />
-                            Welcome back — Go to Dashboard
+                            Welcome back — Community Feed
                           </button>
                           <a href="#players" className="btn btn-outline-light btn-lg">
                             <i className="bi bi-search me-2" aria-hidden="true" />
@@ -1354,9 +1354,9 @@ function App() {
                         <>
                           <button type="button" className="btn btn-warning fw-bold btn-lg px-4 d-flex align-items-center gap-2"
                             style={{ color: '#071a3d' }}
-                            onClick={() => openSignup('player')}>
-                            <i className="bi bi-grid-1x2-fill me-1" aria-hidden="true" />
-                            Go to Dashboard
+                            onClick={() => { setView('feed'); window.scrollTo(0,0) }}>
+                            <i className="bi bi-newspaper me-1" aria-hidden="true" />
+                            Community Feed
                           </button>
                           <a href="#players" className="btn btn-outline-light btn-lg">
                             <i className="bi bi-search me-2" aria-hidden="true" />
