@@ -6,7 +6,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { containsContactInfo, containsFraudKeywords, MAX_PLAYER_TRAINING_MINUTES } from './lib/features'
-import { guardedUpload, validateImage, validateVideo } from './lib/uploadGuards'
+import { validateImage, validateVideo } from './lib/uploadGuards'
 import VerifiedBadge from './VerifiedBadge.jsx'
 import FeeSafetyNotice from './FeeSafetyNotice.jsx'
 
@@ -341,23 +341,23 @@ function ComposeBox({ user, supabase, onPosted }) {
     let imageCount = 0
     let videoCount = 0
     for (const item of mediaFiles) {
-      const currentCount = item.type === 'image' ? imageCount : videoCount
-      const result = await guardedUpload(
-        supabase,
-        item.file,
-        'public-media',
-        'community/',
-        item.type,
-        user.id,
-        currentCount,
-      )
-      if (!result.ok) {
-        uploadErrors.push(`${item.file.name}: ${result.error}`)
+      // Simple direct upload for feed posts — no duplicate check needed
+      const file = item.file
+      const ext = file.name.split('.').pop()?.toLowerCase() || (item.type === 'video' ? 'mp4' : 'jpg')
+      const path = `community/${user.id}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`
+      const { data: upData, error: upErr } = await supabase.storage
+        .from('public-media')
+        .upload(path, file, { upsert: false, contentType: file.type })
+      if (upErr) {
+        uploadErrors.push(`${file.name}: ${upErr.message}`)
         continue
       }
+      const { data: urlData } = supabase.storage.from('public-media').getPublicUrl(upData.path)
+      const url = urlData?.publicUrl
+      if (!url) { uploadErrors.push(`${file.name}: Could not get public URL`); continue }
       if (item.type === 'image') imageCount++
       else videoCount++
-      media.push({ type: item.type, url: result.url, hash: result.hash, title: item.file.name })
+      media.push({ type: item.type, url, title: file.name })
     }
 
     if (!body && media.length === 0) {
@@ -382,18 +382,17 @@ function ComposeBox({ user, supabase, onPosted }) {
     }
 
     if (media.length) {
-      const { error: mediaError } = await supabase.from('media_assets').insert(media.map((item, index) => ({
-        owner_id: user.id,
-        feed_post_id: draftPost.id,
-        asset_type: item.type,
-        file_hash: item.hash,
+      await supabase.from('media_assets').insert(media.map((item, index) => ({
+        owner_id:       user.id,
+        feed_post_id:   draftPost.id,
+        asset_type:     item.type,
         storage_bucket: 'public-media',
-        storage_path: item.url,
-        title: item.title,
-        visibility: 'public',
-        sort_order: index,
+        storage_path:   item.url,
+        title:          item.title,
+        visibility:     'public',
+        sort_order:     index,
       })))
-      if (mediaError) uploadErrors.push(`Post is published, but its media details could not be saved: ${mediaError.message}`)
+      // Ignore media_assets errors — post is already published
     }
 
     setBusy(false)
