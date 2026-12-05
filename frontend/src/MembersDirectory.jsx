@@ -1,27 +1,26 @@
 /**
  * MembersDirectory.jsx
- * Directory pages for Coaches, Agents, Clubs and Analysts.
- * - Lists public profiles from Supabase with search + filter
- * - Profile detail view for each member type
- * - Full profile visible to verified members only (guests see a blurred teaser + join CTA)
- * - Avatar uses role-colour circle + icon (no photo required)
- * - All UI strings are translated via i18n
+ * Full directory — Players, Coaches, Agents, Clubs, Analysts.
+ * Shows ALL members regardless of is_public or verification status.
+ * Contact details blurred for unverified viewers (VerifiedGate handles that).
  */
 
 import { useEffect, useState } from 'react'
 import ReportProfileButton from './ReportProfileButton.jsx'
 import VerifiedBadge from './VerifiedBadge.jsx'
-import { COUNTRIES, STAFF_ROLES } from './lib/features.js'
+import { COUNTRIES, STAFF_ROLES, AGENT_TYPES, ANALYST_SPECIALISATIONS } from './lib/features.js'
 
 // ─── Role metadata ─────────────────────────────────────────────────────────────
 const ROLE_META = {
-  coach:          { icon: 'bi-clipboard2-pulse', colour: '#F5B301', label: 'Coach / Manager',  darkText: true  },
-  agent:          { icon: 'bi-binoculars',       colour: '#198754', label: 'Agent / Scout',    darkText: false },
-  academy:        { icon: 'bi-building',         colour: '#6f42c1', label: 'Club / Academy',   darkText: false },
-  sports_analyst: { icon: 'bi-graph-up-arrow',   colour: '#fd7e14', label: 'Sports Analyst',   darkText: false },
+  player:         { icon: 'bi-person-arms-up',  colour: '#2F7DF0', label: 'Player',          darkText: false },
+  coach:          { icon: 'bi-clipboard2-pulse', colour: '#F5B301', label: 'Coach / Manager', darkText: true  },
+  agent:          { icon: 'bi-binoculars',       colour: '#198754', label: 'Agent / Scout',   darkText: false },
+  academy:        { icon: 'bi-building',         colour: '#6f42c1', label: 'Club / Academy',  darkText: false },
+  sports_analyst: { icon: 'bi-graph-up-arrow',   colour: '#fd7e14', label: 'Sports Analyst',  darkText: false },
 }
 
 const TABS = [
+  { key: 'player',         label: 'Players',   icon: 'bi-person-arms-up'   },
   { key: 'coach',          label: 'Coaches',   icon: 'bi-clipboard2-pulse' },
   { key: 'agent',          label: 'Agents',    icon: 'bi-binoculars'       },
   { key: 'academy',        label: 'Clubs',     icon: 'bi-building'         },
@@ -1002,13 +1001,14 @@ function SkeletonCard() {
 
 // ─── Main MembersDirectory component ──────────────────────────────────────────
 export default function MembersDirectory({ supabase, user, onSignup, onBack, initialSelection, onMessageUser }) {
-  const [activeTab,    setActiveTab]    = useState('coach')
+  const [activeTab,    setActiveTab]    = useState('player')
+  const [players,      setPlayers]      = useState([])
   const [coaches,      setCoaches]      = useState([])
   const [agents,       setAgents]       = useState([])
   const [clubs,        setClubs]        = useState([])
   const [analysts,     setAnalysts]     = useState([])
-  const [profiles,     setProfiles]     = useState({}) // profile_id/user_id -> profile row
-  const [academies,    setAcademies]    = useState({}) // user_id -> academy_profile row
+  const [profiles,     setProfiles]     = useState({})
+  const [academies,    setAcademies]    = useState({})
   const [loading,      setLoading]      = useState(true)
   const [search,       setSearch]       = useState('')
   const [filterRole,   setFilterRole]   = useState('')
@@ -1026,31 +1026,35 @@ export default function MembersDirectory({ supabase, user, onSignup, onBack, ini
     if (!supabase) { setLoading(false); return }
     setLoading(true)
     Promise.all([
-      // Coach profiles (includes sports_analyst — we split by profiles.role)
+      // Players — all roles
+      supabase.from('players')
+        .select('id,profile_id,display_name,position,secondary_position,age,country,nationality,availability,preferred_foot,foot,height_cm,current_club,is_public,primary_photo_path,age_group')
+        .order('display_name'),
+
+      // Coach profiles (includes sports_analyst — split by profiles.role)
       supabase.from('coach_profiles')
         .select('id,user_id,full_name,sport,preferred_role,experience_years,current_club,nationality,gender,about,achievements,badges,open_to_work,linkedin,is_public,photo_path,facebook_url,instagram_url,twitter_url,youtube_url,tiktok_url,website_url')
         .order('full_name'),
 
       // Agent profiles
       supabase.from('agent_profiles')
-        .select('id,user_id,agency_name,sport,nationality,experience_years,regions,about,achievements,linkedin,is_public,verified_badge,photo_path,facebook_url,instagram_url,twitter_url,youtube_url,tiktok_url,website_url')
+        .select('id,user_id,agency_name,agent_type,sport,nationality,experience_years,regions,about,achievements,linkedin,is_public,verified_badge,photo_path,facebook_url,instagram_url,twitter_url,youtube_url,tiktok_url,website_url')
         .order('agency_name'),
 
       // Clubs — include active and null status
       supabase.from('clubs')
         .select('id,name,country,about,website,sports,status,verified_badge,owner_id')
-        .or('status.eq.active,status.is.null')
         .order('name'),
 
-      // Profiles — include active and null status
+      // Profiles — all roles except super_admin
       supabase.from('profiles')
-        .select('id,email,role,verification_status,status,avatar_path')
+        .select('id,email,full_name,role,verification_status,status,avatar_path,agent_type,leagues,sub_roles,country,city')
         .neq('role', 'super_admin'),
 
-      // Academy profiles (for club address/phone details)
+      // Academy profiles
       supabase.from('academy_profiles')
         .select('id,user_id,club_id,country,state,address,phone,year_founded,sports,leagues,languages'),
-    ]).then(([{ data: coachData }, { data: agentData }, { data: clubData }, { data: profData }, { data: acadData }]) => {
+    ]).then(([{ data: playerData }, { data: coachData }, { data: agentData }, { data: clubData }, { data: profData }, { data: acadData }]) => {
       // Build profile lookup by id
       const profMap = Object.fromEntries((profData ?? []).map((p) => [p.id, p]))
       setProfiles(profMap)
@@ -1060,9 +1064,10 @@ export default function MembersDirectory({ supabase, user, onSignup, onBack, ini
       setAcademies(acadMap)
 
       // Split coaches from analysts by profiles.role
-      const coachList    = (coachData ?? []).filter((c) => profMap[c.user_id]?.role !== 'sports_analyst')
-      const analystList  = (coachData ?? []).filter((c) => profMap[c.user_id]?.role === 'sports_analyst')
+      const coachList   = (coachData ?? []).filter((c) => profMap[c.user_id]?.role !== 'sports_analyst')
+      const analystList = (coachData ?? []).filter((c) => profMap[c.user_id]?.role === 'sports_analyst')
 
+      setPlayers(playerData ?? [])
       setCoaches(coachList)
       setAnalysts(analystList)
       setAgents(agentData ?? [])
@@ -1085,6 +1090,20 @@ export default function MembersDirectory({ supabase, user, onSignup, onBack, ini
   }, [initialSelection, supabase])
 
   // ── Filter helpers ──────────────────────────────────────────────────────────
+  const filterPlayers = (list) => list.filter((p) => {
+    if (filterCountry && p.country !== filterCountry && p.nationality !== filterCountry) return false
+    if (filterRole && p.position !== filterRole) return false
+    if (search) {
+      const q = search.toLowerCase()
+      return (p.display_name||'').toLowerCase().includes(q) ||
+             (p.position||'').toLowerCase().includes(q) ||
+             (p.country||'').toLowerCase().includes(q) ||
+             (p.nationality||'').toLowerCase().includes(q) ||
+             (p.current_club||'').toLowerCase().includes(q)
+    }
+    return true
+  })
+
   const filterCoaches = (list) => list.filter((c) => {
     if (openTo && !c.open_to_work) return false
     if (filterRole && c.preferred_role !== filterRole) return false
@@ -1100,6 +1119,7 @@ export default function MembersDirectory({ supabase, user, onSignup, onBack, ini
   })
 
   const filterAgents = (list) => list.filter((a) => {
+    if (filterRole && a.agent_type !== filterRole) return false
     if (filterCountry && a.nationality !== filterCountry) return false
     if (search) {
       const q = search.toLowerCase()
@@ -1189,6 +1209,7 @@ export default function MembersDirectory({ supabase, user, onSignup, onBack, ini
   const applyVisibility = (list) => list  // show all — no hiding based on viewer verification
 
   const tabData = {
+    player:         applyVisibility(filterPlayers(players)),
     coach:          applyVisibility(filterCoaches(coaches)),
     agent:          applyVisibility(filterAgents(agents)),
     academy:        applyVisibility(filterClubs(clubs)),
@@ -1196,6 +1217,7 @@ export default function MembersDirectory({ supabase, user, onSignup, onBack, ini
   }
 
   const counts = {
+    player:         players.length,
     coach:          coaches.length,
     agent:          agents.length,
     academy:        clubs.length,
@@ -1283,10 +1305,30 @@ export default function MembersDirectory({ supabase, user, onSignup, onBack, ini
 
           {(activeTab === 'coach' || activeTab === 'sports_analyst') && (
             <div className="col-6 col-md-3">
-              <label className="form-label small fw-semibold mb-1" htmlFor="dir-role">Role</label>
+              <label className="form-label small fw-semibold mb-1" htmlFor="dir-role">Sub-role</label>
               <select id="dir-role" className="form-select form-select-sm" value={filterRole} onChange={(e) => setFilterRole(e.target.value)}>
                 <option value="">— Any role —</option>
-                {STAFF_ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
+                {(activeTab === 'sports_analyst' ? ANALYST_SPECIALISATIONS : STAFF_ROLES).map((r) => <option key={r} value={r}>{r}</option>)}
+              </select>
+            </div>
+          )}
+
+          {activeTab === 'agent' && (
+            <div className="col-6 col-md-3">
+              <label className="form-label small fw-semibold mb-1" htmlFor="dir-role">Agent type</label>
+              <select id="dir-role" className="form-select form-select-sm" value={filterRole} onChange={(e) => setFilterRole(e.target.value)}>
+                <option value="">— Any type —</option>
+                {AGENT_TYPES.map((r) => <option key={r} value={r}>{r}</option>)}
+              </select>
+            </div>
+          )}
+
+          {activeTab === 'player' && (
+            <div className="col-6 col-md-3">
+              <label className="form-label small fw-semibold mb-1" htmlFor="dir-role">Position</label>
+              <select id="dir-role" className="form-select form-select-sm" value={filterRole} onChange={(e) => setFilterRole(e.target.value)}>
+                <option value="">— Any position —</option>
+                {['Goalkeeper','Right Back','Left Back','Centre Back','Defensive Mid','Central Mid','Box-to-Box Mid','Attacking Mid','Right Wing','Left Wing','Striker','Centre Forward','False 9','Target Man','Poacher'].map((r) => <option key={r} value={r}>{r}</option>)}
               </select>
             </div>
           )}
@@ -1348,14 +1390,17 @@ export default function MembersDirectory({ supabase, user, onSignup, onBack, ini
           <p className="small text-muted mb-3">{current.length} result{current.length !== 1 ? 's' : ''}</p>
           <div className="row g-3">
             {current.map((item) => {
-              const role = activeTab === 'sports_analyst' ? 'sports_analyst' : activeTab
+              const role = activeTab
+              const profId = item.profile_id || item.user_id || item.owner_id
               return (
                 <div className="col-12 col-sm-6 col-lg-4 col-xl-3" key={item.id}>
                   <MemberCard
                     member={{
                       ...item,
-                      full_name:          item.full_name || item.agency_name || item.name,
-                      verification_status: profiles[item.user_id || item.owner_id]?.verification_status,
+                      full_name: item.display_name || item.full_name || item.agency_name || item.name || profiles[profId]?.full_name || 'Member',
+                      verification_status: profiles[profId]?.verification_status,
+                      preferred_role: item.preferred_role || item.position || item.agent_type || (profiles[profId]?.sub_roles?.[0]) || null,
+                      nationality: item.nationality || item.country || profiles[profId]?.country || null,
                     }}
                     role={role}
                     onView={() => handleView(role, item)}
