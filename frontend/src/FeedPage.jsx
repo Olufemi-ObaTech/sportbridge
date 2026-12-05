@@ -171,7 +171,14 @@ function PostCard({ post, user, supabase, onDelete, onLikeToggle, onCommentAdded
             {post.media_urls.map((item, i) => (
               <div className="col" key={i}>
                 {item.type === 'video'
-                  ? <video src={item.url} className="w-100 rounded" style={{ maxHeight: 280, objectFit: 'cover' }} controls />
+                  ? <video
+                      src={item.url}
+                      className="w-100 rounded"
+                      style={{ maxHeight: 360, width: '100%', background: '#000', display: 'block' }}
+                      controls
+                      preload="metadata"
+                      playsInline
+                    />
                   : item.type === 'youtube'
                   ? <div className="ratio ratio-16x9 rounded overflow-hidden">
                       <iframe src={`https://www.youtube.com/embed/${item.url}`} title="YouTube" allowFullScreen />
