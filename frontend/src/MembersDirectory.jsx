@@ -1028,25 +1028,23 @@ export default function MembersDirectory({ supabase, user, onSignup, onBack, ini
     Promise.all([
       // Coach profiles (includes sports_analyst — we split by profiles.role)
       supabase.from('coach_profiles')
-        .select('id,user_id,full_name,sport,preferred_role,experience_years,current_club,nationality,gender,about,achievements,badges,open_to_work,linkedin,is_public,photo_path,facebook_url,instagram_url,twitter_url,youtube_url,tiktok_url,website_url')        .eq('is_public', true)
+        .select('id,user_id,full_name,sport,preferred_role,experience_years,current_club,nationality,gender,about,achievements,badges,open_to_work,linkedin,is_public,photo_path,facebook_url,instagram_url,twitter_url,youtube_url,tiktok_url,website_url')
         .order('full_name'),
 
       // Agent profiles
       supabase.from('agent_profiles')
         .select('id,user_id,agency_name,sport,nationality,experience_years,regions,about,achievements,linkedin,is_public,verified_badge,photo_path,facebook_url,instagram_url,twitter_url,youtube_url,tiktok_url,website_url')
-        .eq('is_public', true)
         .order('agency_name'),
 
-      // Clubs
+      // Clubs — include active and null status
       supabase.from('clubs')
         .select('id,name,country,about,website,sports,status,verified_badge,owner_id')
-        .eq('status', 'active')
+        .or('status.eq.active,status.is.null')
         .order('name'),
 
-      // Profiles for verification status + avatar_path
+      // Profiles — include active and null status
       supabase.from('profiles')
         .select('id,email,role,verification_status,status,avatar_path')
-        .eq('status', 'active')
         .neq('role', 'super_admin'),
 
       // Academy profiles (for club address/phone details)
