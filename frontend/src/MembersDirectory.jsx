@@ -1182,20 +1182,11 @@ export default function MembersDirectory({ supabase, user, onSignup, onBack, ini
 
   // ── Current tab data ────────────────────────────────────────────────────────
   // ── Visibility rule ────────────────────────────────────────────────────────
-  // Verified members see ALL profiles. Unverified members see only unverified profiles.
-  // Guests (not logged in) also see only unverified profiles as a teaser.
+  // ALL members are visible to everyone.
+  // Unverified viewers see profiles but contact details are blurred (VerifiedGate handles that).
   const viewerIsVerified = user ? (profiles[user.id]?.verification_status === 'verified') : false
 
-  const applyVisibility = (list) => {
-    if (viewerIsVerified) return list
-    // Unverified viewer: only show unverified members (hide verified ones)
-    return list.filter((item) => {
-      const profId = item.user_id || item.owner_id || item.id
-      const prof = profiles[profId]
-      const memberVerified = prof?.verification_status === 'verified' || item.verified_badge === true
-      return !memberVerified
-    })
-  }
+  const applyVisibility = (list) => list  // show all — no hiding based on viewer verification
 
   const tabData = {
     coach:          applyVisibility(filterCoaches(coaches)),
@@ -1232,19 +1223,19 @@ export default function MembersDirectory({ supabase, user, onSignup, onBack, ini
         )}
       </div>
 
-      {/* Verified-only notice for unverified viewers */}
+      {/* Info notice for unverified viewers */}
       {!viewerIsVerified && (
         <div className="alert d-flex gap-3 align-items-start mb-4"
           style={{ background: 'rgba(47,125,240,.07)', border: '1.5px solid rgba(47,125,240,.2)', borderRadius: 10 }}>
           <i className="bi bi-patch-check-fill text-primary flex-shrink-0 mt-1" style={{ fontSize: 20 }} />
           <div>
             <div className="fw-bold small mb-1" style={{ color: 'var(--fc-blue-700)' }}>
-              {user ? 'Get verified to see all members' : 'Join to see all members'}
+              {user ? 'Get verified to unlock full profiles' : 'Join to connect with members'}
             </div>
             <div className="small text-muted mb-0">
               {user
-                ? 'You are currently seeing unverified members only. Complete identity verification in your dashboard to unlock all verified coaches, agents, clubs and analysts.'
-                : 'Verified SportBridge members can see all profiles. Create a free account and complete verification to access the full directory.'}
+                ? 'All members are visible. Get verified to view full contact details and send messages.'
+                : 'Create a free account and complete verification to access full profiles and contact members directly.'}
             </div>
           </div>
         </div>
@@ -1344,11 +1335,7 @@ export default function MembersDirectory({ supabase, user, onSignup, onBack, ini
           <p className="fw-semibold mb-1">No {TABS.find((t) => t.key === activeTab)?.label ?? 'members'} found</p>
           {search || filterRole || filterCountry
             ? <p className="small mb-3">Try adjusting your filters.</p>
-            : !viewerIsVerified
-              ? <p className="small mb-3">Verified profiles are only visible to verified members.{' '}
-                  {user ? 'Complete identity verification in your dashboard to unlock the full directory.'
-                        : 'Create a free account and complete verification to see all members.'}</p>
-              : <p className="small mb-3">Be the first to join SportBridge as a {TABS.find((t) => t.key === activeTab)?.label ?? 'member'}!</p>
+            : <p className="small mb-3">No {TABS.find((t) => t.key === activeTab)?.label ?? 'members'} found yet. Be the first!</p>
           }
           {!user && (
             <button className="btn btn-primary btn-sm" type="button" onClick={() => onSignup(activeTab)}>
