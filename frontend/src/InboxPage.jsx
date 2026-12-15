@@ -40,9 +40,9 @@ const ROLE_COLOURS = {
   super_admin:    '#dc3545',
 }
 
-export default function InboxPage({ supabase, user, onSignup, startConvWith, onConvStarted }) {
+export default function InboxPage({ supabase, user, onSignup, startConvWith, onConvStarted, viewerVerified }) {
   const [conversations,  setConversations]  = useState([])
-  const [profileMap,     setProfileMap]     = useState({}) // id -> { full_name, role, verification_status, avatar_path }
+  const [profileMap,     setProfileMap]     = useState({})
   const [activeConv,     setActiveConv]     = useState(null)
   const [messages,       setMessages]       = useState([])
   const [newMsg,         setNewMsg]         = useState('')
@@ -54,11 +54,28 @@ export default function InboxPage({ supabase, user, onSignup, startConvWith, onC
   const [newRecipEmail,  setNewRecipEmail]  = useState('')
   const [newRecipResult, setNewRecipResult] = useState(null)
   const [searchingRecip, setSearchingRecip] = useState(false)
+  const [adminId,        setAdminId]        = useState(null) // admin user id for unverified users
   const msgEndRef = useRef(null)
+
+  // isUnverified — can only message admin
+  const isUnverified = !viewerVerified
 
   // ── Load conversations (flat — no FK joins) ────────────────────────────
   const loadConversations = useCallback(async () => {
     if (!supabase || !user) { setLoading(false); return }
+
+    // Find admin user id
+    const { data: adminRow } = await supabase
+      .from('profiles')
+      .select('id, full_name, role, verification_status, avatar_path')
+      .in('role', ['super_admin', 'admin'])
+      .limit(1)
+      .maybeSingle()
+
+    if (adminRow) {
+      setAdminId(adminRow.id)
+      setProfileMap(prev => ({ ...prev, [adminRow.id]: adminRow }))
+    }
 
     const { data: convs } = await supabase
       .from('conversations')
@@ -282,7 +299,41 @@ export default function InboxPage({ supabase, user, onSignup, startConvWith, onC
   // ── Main layout ────────────────────────────────────────────────────────
   return (
     <div className="container-fluid py-0" style={{ maxWidth: 1100 }}>
-      <div className="row g-0" style={{ height: 'calc(100vh - 72px)', minHeight: 500 }}>
+      {/* Unverified users — admin-only inbox notice */}
+      {isUnverified && (
+        <div className="alert d-flex gap-3 align-items-start mb-0 rounded-0"
+          style={{ background:'rgba(47,125,240,.08)', border:'none', borderBottom:'2px solid rgba(47,125,240,.2)' }}>
+          <i className="bi bi-info-circle-fill text-primary flex-shrink-0 mt-1" />
+          <div>
+            <div className="fw-semibold small" style={{ color:'var(--fc-blue-700)' }}>
+              You can message SportBridge Admin
+            </div>
+            <div className="small text-muted">
+              Unverified accounts can read and reply to Admin messages only.
+              Get verified to message all members.
+            </div>
+          </div>
+          {adminId && (
+            <button className="btn btn-primary btn-sm ms-auto flex-shrink-0"
+              onClick={async () => {
+                const { data: existingConvs } = await supabase.from('conversations')
+                  .select('id, subject, last_message_at, created_at, initiator_id, recipient_id')
+                  .or(`and(initiator_id.eq.${user.id},recipient_id.eq.${adminId}),and(initiator_id.eq.${adminId},recipient_id.eq.${user.id})`)
+                  .limit(1)
+                if (existingConvs?.[0]) { setActiveConv(existingConvs[0]); return }
+                const { data: nc } = await supabase.from('conversations').insert({
+                  initiator_id: user.id, recipient_id: adminId,
+                  subject: 'Message to SportBridge Admin',
+                  last_message_at: new Date().toISOString(),
+                }).select('id, subject, last_message_at, created_at, initiator_id, recipient_id').single()
+                if (nc) { setConversations(prev => [nc, ...prev]); setActiveConv(nc) }
+              }}>
+              <i className="bi bi-chat-dots me-1" />Message Admin
+            </button>
+          )}
+        </div>
+      )}
+      <div className="row g-0" style={{ height: isUnverified ? 'calc(100vh - 120px)' : 'calc(100vh - 72px)', minHeight: 500 }}>
 
         {/* ── Conversation list ── */}
         <div className={`col-12 col-md-4 border-end d-flex flex-column ${activeConv ? 'd-none d-md-flex' : 'd-flex'}`}>
@@ -291,14 +342,17 @@ export default function InboxPage({ supabase, user, onSignup, startConvWith, onC
             <h1 className="h5 fw-bold mb-0 d-flex align-items-center gap-2" style={{ color: 'var(--fc-blue-700)' }}>
               <i className="bi bi-chat-dots" />Inbox
             </h1>
-            <button className="btn btn-primary btn-sm d-flex align-items-center gap-1"
-              type="button" onClick={() => setShowNewConv(true)}>
-              <i className="bi bi-plus-lg" />New
-            </button>
+            {/* Only verified users can start new conversations with anyone */}
+            {!isUnverified && (
+              <button className="btn btn-primary btn-sm d-flex align-items-center gap-1"
+                type="button" onClick={() => setShowNewConv(true)}>
+                <i className="bi bi-plus-lg" />New
+              </button>
+            )}
           </div>
 
-          {/* New conversation panel */}
-          {showNewConv && (
+          {/* New conversation panel — verified users only */}
+          {showNewConv && !isUnverified && (
             <div className="px-3 py-3 border-bottom" style={{ background: 'var(--bs-secondary-bg)' }}>
               <div className="fw-semibold small mb-2" style={{ color: 'var(--fc-blue-700)' }}>
                 <i className="bi bi-envelope-plus me-1" />New conversation

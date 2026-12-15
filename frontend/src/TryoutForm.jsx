@@ -188,7 +188,7 @@ export default function TryoutForm({ supabase, user, profile, onVerify, onSaved 
     }
   }
 
-  if (profile?.verification_status !== 'verified' || !['academy', 'agent'].includes(profile?.role)) {
+  if (profile?.verification_status !== 'verified') {
     return (
       <div className="alert alert-warning d-flex justify-content-between align-items-center gap-3">
         <span>Complete verification before publishing tryouts or player-search opportunities.</span>

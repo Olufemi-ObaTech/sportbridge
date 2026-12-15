@@ -2,6 +2,10 @@
 import AccessRequestsPanel from './AccessRequestsPanel.jsx'
 import AcademyPlayerForm from './AcademyPlayerForm.jsx'
 import JobPostForm from './JobPostForm.jsx'
+import GroupsPage from './GroupsPage.jsx'
+import FifaGuidanceCard from './FifaGuidanceCard.jsx'
+import SportEducationPage from './SportEducationPage.jsx'
+import PlayerRosterPage from './PlayerRosterPage.jsx'
 import PlayerProfile from './PlayerProfile.jsx'
 import PlayerUploadForm from './PlayerUploadForm.jsx'
 import PostUpdateForm from './PostUpdateForm.jsx'
@@ -610,35 +614,50 @@ function SignedImageThumb({ path, supabase, label }) {
 
 // ——— Player dashboard —————————————————————————————————————————————————————————
 
-function PlayerDashboard({ supabase, user, profile }) {
-  const [player,      setPlayer]   = useState(null)
-  const [draft,       setDraft]    = useState(null)
-  const [saving,      setSaving]   = useState(false)
-  const [notice,      setNotice]   = useState('')
-  const [error,       setError]    = useState('')
-  const [loading,     setLoading]  = useState(true)
-  const [activeTab,   setActiveTab]= useState('profile')
-  const [feedPrompt,  setFeedPrompt]= useState('')
+function PlayerDashboard({ supabase, user, profile, onContactUs }) {
+  const [player,        setPlayer]      = useState(null)
+  const [draft,         setDraft]       = useState(null)
+  const [saving,        setSaving]      = useState(false)
+  const [notice,        setNotice]      = useState('')
+  const [error,         setError]       = useState('')
+  const [loading,       setLoading]     = useState(true)
+  const [activeTab,     setActiveTab]   = useState('profile')
+  const [feedPrompt,    setFeedPrompt]  = useState('')
+  const [mediaCount,    setMediaCount]  = useState(null)
+  const [watchlistedBy, setWatchlistedBy] = useState(null)
   // Career history state
-  const [history,     setHistory]  = useState([])
-  const [histLoading, setHistLoading] = useState(false)
-  const [editingEntry,setEditingEntry]= useState(null) // null=hidden, {}=new, {id,..}=editing
-  const [histSaving,  setHistSaving]  = useState(false)
-  const [histError,   setHistError]   = useState('')
+  const [history,       setHistory]     = useState([])
+  const [histLoading,   setHistLoading] = useState(false)
+  const [editingEntry,  setEditingEntry]= useState(null)
+  const [histSaving,    setHistSaving]  = useState(false)
+  const [histError,     setHistError]   = useState('')
   const EMPTY_ENTRY = { club_name:'', season_from:'', season_to:'', appearances:'', goals:'', assists:'', clean_sheets:'', notes:'' }
 
   useEffect(() => {
     let alive = true
-    supabase.from('players')
-      .select('id, display_name, position, secondary_position, age, country, nationality, bio, is_public, sport, gender, foot, preferred_foot, dominant_hand, height_cm, weight_kg, current_club, achievements, achievements_data, linkedin, views_count, region, availability, age_group, stats, facebook_url, instagram_url, twitter_url, youtube_url, tiktok_url, website_url')
-      .eq('profile_id', user.id)
-      .maybeSingle()
-      .then(({ data, error: err }) => {
-        if (!alive) return
-        if (err) setError(err.message)
-        const p = data ?? {}
-        setPlayer(data)
-        setDraft({
+    Promise.all([
+      supabase.from('players')
+        .select('id, display_name, position, secondary_position, age, country, nationality, bio, is_public, sport, gender, foot, preferred_foot, dominant_hand, height_cm, weight_kg, current_club, achievements, achievements_data, linkedin, views_count, region, availability, age_group, stats, facebook_url, instagram_url, twitter_url, youtube_url, tiktok_url, website_url')
+        .eq('profile_id', user.id)
+        .maybeSingle(),
+      // Count media assets for this player
+      supabase.from('media_assets').select('id', { count:'exact', head:true }).eq('owner_id', user.id),
+      // Count who watchlisted this player (need player id first — do after)
+    ]).then(async ([{ data, error: err }, { count: mCount }]) => {
+      if (!alive) return
+      if (err) setError(err.message)
+      setMediaCount(mCount ?? 0)
+      const p = data ?? {}
+      setPlayer(data)
+      // Fetch watchlisted by count using player row id
+      if (data?.id) {
+        const { count: wCount } = await supabase
+          .from('watchlists').select('id', { count:'exact', head:true }).eq('player_id', data.id)
+        if (alive) setWatchlistedBy(wCount ?? 0)
+      } else {
+        setWatchlistedBy(0)
+      }
+      setDraft({
           display_name:       p.display_name       ?? profile.full_name ?? '',
           position:           p.position           ?? '',
           secondary_position: p.secondary_position ?? '',
@@ -793,9 +812,9 @@ function PlayerDashboard({ supabase, user, profile }) {
       <VerificationStatusCard profile={profile} user={user} />
 
       <div className="row g-3 mb-4">
-        <StatCard icon="bi-eye"           label="Profile views"   value={player?.views_count ?? 0}  colour="var(--fc-gradient-primary)" />
-        <StatCard icon="bi-images"        label="Media items"     value="—"                          colour="linear-gradient(135deg,#6f42c1,#9d63e8)" />
-        <StatCard icon="bi-bookmark-star" label="Watchlisted by"  value="—"                          colour="var(--fc-gradient-gold)" />
+        <StatCard icon="bi-eye"           label="Profile views"   value={player?.views_count ?? 0}         colour="var(--fc-gradient-primary)" />
+        <StatCard icon="bi-images"        label="Media items"     value={mediaCount ?? '—'}                colour="linear-gradient(135deg,#6f42c1,#9d63e8)" />
+        <StatCard icon="bi-bookmark-star" label="Watchlisted by"  value={watchlistedBy ?? '—'}             colour="var(--fc-gradient-gold)" />
         <StatCard icon="bi-globe2"        label="Visibility"      value={draft?.is_public ? 'Public' : 'Private'} colour={draft?.is_public ? 'linear-gradient(135deg,#198754,#20c997)' : 'linear-gradient(135deg,#6c757d,#adb5bd)'} />
       </div>
 
@@ -804,7 +823,7 @@ function PlayerDashboard({ supabase, user, profile }) {
 
       {/* Tab switcher */}
       <ul className="nav nav-tabs mb-4" role="tablist">
-        {[['profile','bi-person-vcard','My Profile'],['career','bi-clock-history','Career History'],['post-update','bi-megaphone','Post Update'],['uploads','bi-cloud-upload','Upload CV & Media'],['requests','bi-shield-lock','Access Requests'],['verify','bi-patch-check','Get Verified']].map(([tab, icon, label]) => (
+        {[['profile','bi-person-vcard','My Profile'],['career','bi-clock-history','Career History'],['post-update','bi-megaphone','Post Update'],['uploads','bi-cloud-upload','Upload CV & Media'],['groups','bi-collection','My Groups'],['education','bi-mortarboard','Sport Education'],['requests','bi-shield-lock','Access Requests'],['verify','bi-patch-check','Get Verified']].map(([tab, icon, label]) => (
           <li className="nav-item" key={tab}>
             <button
               className={`nav-link d-flex align-items-center gap-2${activeTab === tab ? ' active' : ''}`}
@@ -929,6 +948,11 @@ function PlayerDashboard({ supabase, user, profile }) {
         <SectionCard title="Upload CV & Media">
           <PlayerUploadForm supabase={supabase} user={user} player={player} onSaved={() => setNotice('Files uploaded.')} />
         </SectionCard>
+      )}
+
+      {/* FIFA Guidance card */}
+      {activeTab === 'groups' && (
+        <GroupsPage supabase={supabase} user={user} embedded />
       )}
 
       {activeTab === 'career' && (
@@ -1076,6 +1100,10 @@ function PlayerDashboard({ supabase, user, profile }) {
         </SectionCard>
       )}
 
+      {activeTab === 'education' && (
+        <SportEducationPage supabase={supabase} user={user} userRole="player" onSignup={null} isAdmin={false} />
+      )}
+
       {activeTab === 'requests' && (
         <SectionCard title="Access Requests">
           <UnverifiedGate profile={profile} message="Only verified players can manage agent access requests. Complete verification to control who can contact you.">
@@ -1102,7 +1130,7 @@ function PlayerDashboard({ supabase, user, profile }) {
 
 // ——— Coach dashboard ——————————————————————————————————————————————————————————
 
-function CoachDashboard({ supabase, user, profile }) {
+function CoachDashboard({ supabase, user, profile, onContactUs }) {
   const [coach,      setCoach]      = useState(null)
   const [draft,      setDraft]      = useState(null)
   const [saving,     setSaving]     = useState(false)
@@ -1111,6 +1139,9 @@ function CoachDashboard({ supabase, user, profile }) {
   const [loading,    setLoading]    = useState(true)
   const [activeTab,  setActiveTab]  = useState('profile')
   const [feedPrompt, setFeedPrompt] = useState('')
+  const [appCount,   setAppCount]   = useState(null)
+  const [shortCount, setShortCount] = useState(null)
+  const [hiredCount, setHiredCount] = useState(null)
   const [recPlayers, setRecPlayers] = useState([])
   const [recSearch,  setRecSearch]  = useState('')
   const [recPlayer,  setRecPlayer]  = useState('')
@@ -1121,14 +1152,21 @@ function CoachDashboard({ supabase, user, profile }) {
 
   useEffect(() => {
     let alive = true
-    supabase.from('coach_profiles')
-      .select('id, full_name, sport, preferred_role, experience_years, current_club, nationality, gender, about, achievements, badges, open_to_work, linkedin, is_public, facebook_url, instagram_url, twitter_url, youtube_url, tiktok_url, website_url')
-      .eq('user_id', user.id).maybeSingle()
-      .then(({ data, error: err }) => {
-        if (!alive) return
-        if (err) setError(err.message)
-        const c = data ?? {}
-        setCoach(data)
+    Promise.all([
+      supabase.from('coach_profiles')
+        .select('id, full_name, sport, preferred_role, experience_years, current_club, nationality, gender, about, achievements, badges, open_to_work, linkedin, is_public, facebook_url, instagram_url, twitter_url, youtube_url, tiktok_url, website_url')
+        .eq('user_id', user.id).maybeSingle(),
+      supabase.from('applications').select('id', { count: 'exact', head: true }).eq('applicant_id', user.id),
+      supabase.from('applications').select('id', { count: 'exact', head: true }).eq('applicant_id', user.id).eq('status', 'shortlisted'),
+      supabase.from('applications').select('id', { count: 'exact', head: true }).eq('applicant_id', user.id).eq('status', 'hired'),
+    ]).then(([{ data, error: err }, { count: aC }, { count: sC }, { count: hC }]) => {
+      if (!alive) return
+      if (err) setError(err.message)
+      setAppCount(aC ?? 0)
+      setShortCount(sC ?? 0)
+      setHiredCount(hC ?? 0)
+      const c = data ?? {}
+      setCoach(data)
         setDraft({
           full_name:        c.full_name        ?? profile.full_name ?? '',
           sport:            c.sport            ?? 'football',
@@ -1246,9 +1284,9 @@ function CoachDashboard({ supabase, user, profile }) {
       {/* Verification Status Card */}
       <VerificationStatusCard profile={profile} user={user} />
       <div className="row g-3 mb-4">
-        <StatCard icon="bi-briefcase" label="Applications sent" value="—" colour="var(--fc-gradient-primary)" />
-        <StatCard icon="bi-star"      label="Shortlisted"        value="—" colour="linear-gradient(135deg,#6f42c1,#9d63e8)" />
-        <StatCard icon="bi-trophy"    label="Hired"              value="—" colour="linear-gradient(135deg,#198754,#20c997)" />
+        <StatCard icon="bi-briefcase" label="Applications sent" value={appCount ?? '—'} colour="var(--fc-gradient-primary)" />
+        <StatCard icon="bi-star"      label="Shortlisted"        value={shortCount ?? '—'} colour="linear-gradient(135deg,#6f42c1,#9d63e8)" />
+        <StatCard icon="bi-trophy"    label="Hired"              value={hiredCount ?? '—'} colour="linear-gradient(135deg,#198754,#20c997)" />
         <StatCard icon="bi-eye"       label="Visibility"         value={draft?.is_public ? 'Public' : 'Private'} colour={draft?.is_public ? 'linear-gradient(135deg,#198754,#20c997)' : 'linear-gradient(135deg,#6c757d,#adb5bd)'} />
       </div>
       {error  && <div className="alert alert-danger"  role="alert">{error}</div>}
@@ -1256,7 +1294,7 @@ function CoachDashboard({ supabase, user, profile }) {
 
       {/* Tab switcher */}
       <ul className="nav nav-tabs mb-4" role="tablist">
-        {[['profile','bi-clipboard2-pulse','Coaching Profile'],['recommend','bi-send-check','Recommend a Player'],['post-event','bi-calendar-event','Post Event'],['post-tryout','bi-calendar2-plus','Post Tryout'],['apply-jobs','bi-briefcase','Browse Jobs'],['cv','bi-file-earmark-person','Upload CV'],['verify','bi-patch-check','Get Verified']].map(([tab, icon, label]) => (
+        {[['profile','bi-clipboard2-pulse','Coaching Profile'],['recommend','bi-send-check','Recommend a Player'],['post-event','bi-calendar-event','Post Event'],['post-tryout','bi-calendar2-plus','Post Tryout'],['apply-jobs','bi-briefcase','Browse Jobs'],['roster','bi-collection-fill','My Players'],['groups','bi-collection','My Groups'],['education','bi-mortarboard','Sport Education'],['cv','bi-file-earmark-person','Upload CV'],['verify','bi-patch-check','Get Verified']].map(([tab, icon, label]) => (
           <li className="nav-item" key={tab}>
             <button className={`nav-link d-flex align-items-center gap-2${activeTab === tab ? ' active' : ''}`} type="button" role="tab" onClick={() => setActiveTab(tab)}>
               <i className={`bi ${icon}`} aria-hidden="true" />{label}
@@ -1264,6 +1302,10 @@ function CoachDashboard({ supabase, user, profile }) {
           </li>
         ))}
       </ul>
+
+      {activeTab === 'groups' && <GroupsPage supabase={supabase} user={user} embedded />}
+      {activeTab === 'roster' && <PlayerRosterPage supabase={supabase} user={user} profile={profile} />}
+      {activeTab === 'education' && <SportEducationPage supabase={supabase} user={user} userRole="coach" onSignup={null} isAdmin={false} />}
 
       {activeTab === 'profile' && draft && (
         <form onSubmit={save}>
@@ -1445,7 +1487,7 @@ function CoachDashboard({ supabase, user, profile }) {
 
 // ——— Agent dashboard ——————————————————————————————————————————————————————————
 
-function AgentDashboard({ supabase, user, profile }) {
+function AgentDashboard({ supabase, user, profile, onContactUs }) {
   const [agent,          setAgent]        = useState(null)
   const [draft,          setDraft]        = useState(null)
   const [saving,         setSaving]       = useState(false)
@@ -1453,6 +1495,9 @@ function AgentDashboard({ supabase, user, profile }) {
   const [error,          setError]        = useState('')
   const [loading,        setLoading]      = useState(true)
   const [watchlistCount, setWatchlistCount]= useState(null)
+  const [grantedCount,   setGrantedCount] = useState(null)
+  const [pendingCount,   setPendingCount] = useState(null)
+  const [avgRating,      setAvgRating]    = useState(null)
   const [activeTab,      setActiveTab]    = useState('profile')
   const [feedPrompt,     setFeedPrompt]   = useState('') // 'profile' | 'post-tryout'
 
@@ -1461,10 +1506,21 @@ function AgentDashboard({ supabase, user, profile }) {
     Promise.all([
       supabase.from('agent_profiles').select('id, agency_name, agent_type, sport, nationality, gender, experience_years, regions, about, achievements, linkedin, is_public, facebook_url, instagram_url, twitter_url, youtube_url, tiktok_url, website_url').eq('user_id', user.id).maybeSingle(),
       supabase.from('watchlists').select('id', { count: 'exact', head: true }).eq('owner_id', user.id),
-    ]).then(([{ data: a, error: ae }, { count, error: we }]) => {
+      supabase.from('access_requests').select('id', { count: 'exact', head: true }).eq('agent_user_id', user.id).eq('status', 'approved'),
+      supabase.from('access_requests').select('id', { count: 'exact', head: true }).eq('agent_user_id', user.id).eq('status', 'pending'),
+      supabase.from('agent_ratings').select('rating').eq('agent_user_id', user.id),
+    ]).then(([{ data: a, error: ae }, { count: wCount, error: we }, { count: grantedCount }, { count: pendingCount }, { data: ratings }]) => {
       if (!alive) return
       if (ae) setError(ae.message)
-      if (!we) setWatchlistCount(count ?? 0)
+      if (!we) setWatchlistCount(wCount ?? 0)
+      setGrantedCount(grantedCount ?? 0)
+      setPendingCount(pendingCount ?? 0)
+      if (ratings && ratings.length > 0) {
+        const avg = ratings.reduce((s, r) => s + (r.rating ?? 0), 0) / ratings.length
+        setAvgRating(avg.toFixed(1))
+      } else {
+        setAvgRating(null)
+      }
       const ag = a ?? {}
       setAgent(a)
       setDraft({
@@ -1540,9 +1596,9 @@ function AgentDashboard({ supabase, user, profile }) {
       <VerificationStatusCard profile={profile} user={user} />
       <div className="row g-3 mb-4">
         <StatCard icon="bi-bookmark-star"   label="Watchlisted players"  value={watchlistCount ?? '—'} colour="var(--fc-gradient-primary)" />
-        <StatCard icon="bi-shield-check"    label="Access granted"       value="—"                     colour="linear-gradient(135deg,#198754,#20c997)" />
-        <StatCard icon="bi-hourglass-split" label="Pending requests"     value="—"                     colour="var(--fc-gradient-gold)" />
-        <StatCard icon="bi-star"            label="Avg. rating"          value="—"                     colour="linear-gradient(135deg,#6f42c1,#9d63e8)" />
+        <StatCard icon="bi-shield-check"    label="Access granted"       value={grantedCount ?? '—'}   colour="linear-gradient(135deg,#198754,#20c997)" />
+        <StatCard icon="bi-hourglass-split" label="Pending requests"     value={pendingCount ?? '—'}   colour="var(--fc-gradient-gold)" />
+        <StatCard icon="bi-star"            label="Avg. rating"          value={avgRating ? `${avgRating}/5` : '—'}  colour="linear-gradient(135deg,#6f42c1,#9d63e8)" />
       </div>
 
       {error  && <div className="alert alert-danger"  role="alert">{error}</div>}
@@ -1550,7 +1606,7 @@ function AgentDashboard({ supabase, user, profile }) {
 
       {/* Tab switcher */}
       <ul className="nav nav-tabs mb-4" role="tablist">
-        {[['profile','bi-person-vcard','Agency Profile'],['post-event','bi-calendar-event','Post Event'],['post-tryout','bi-calendar2-plus','Post Tryout'],['post-position','bi-briefcase-fill','Post Position Needed'],['apply-jobs','bi-briefcase','Browse Jobs'],['cv','bi-file-earmark-person','Upload CV'],['verify','bi-patch-check','Get Verified']].map(([tab, icon, label]) => (
+        {[['profile','bi-person-vcard','Agency Profile'],['post-event','bi-calendar-event','Post Event'],['post-tryout','bi-calendar2-plus','Post Tryout'],['post-position','bi-briefcase-fill','Post Position Needed'],['apply-jobs','bi-briefcase','Browse Jobs'],['roster','bi-collection-fill','My Players'],['groups','bi-collection','My Groups'],['education','bi-mortarboard','Sport Education'],['cv','bi-file-earmark-person','Upload CV'],['verify','bi-patch-check','Get Verified']].map(([tab, icon, label]) => (
           <li className="nav-item" key={tab}>
             <button className={`nav-link d-flex align-items-center gap-2${activeTab === tab ? ' active' : ''}`} type="button" role="tab" onClick={() => setActiveTab(tab)}>
               <i className={`bi ${icon}`} aria-hidden="true" />{label}
@@ -1558,6 +1614,10 @@ function AgentDashboard({ supabase, user, profile }) {
           </li>
         ))}
       </ul>
+
+      {activeTab === 'groups' && <GroupsPage supabase={supabase} user={user} embedded />}
+      {activeTab === 'roster' && <PlayerRosterPage supabase={supabase} user={user} profile={profile} />}
+      {activeTab === 'education' && <SportEducationPage supabase={supabase} user={user} userRole="agent" onSignup={null} isAdmin={false} />}
 
       {activeTab === 'profile' && draft && (
         <form onSubmit={save}>
@@ -1635,7 +1695,7 @@ function AgentDashboard({ supabase, user, profile }) {
       {/* —— Demo Flow 3: Agent posts Tryout ———————————————————————————————— */}
       {activeTab === 'post-tryout' && (
         <SectionCard title="Post a Tryout Opportunity">
-          <TryoutForm supabase={supabase} user={user} onSaved={() => { setActiveTab('profile'); setNotice('Tryout posted.') }} />
+          <TryoutForm supabase={supabase} user={user} profile={profile} onSaved={() => { setActiveTab('profile'); setNotice('Tryout posted.') }} />
         </SectionCard>
       )}
 
@@ -1646,7 +1706,7 @@ function AgentDashboard({ supabase, user, profile }) {
             Post a specific player position needed on behalf of a club or as an independent scout.
             This appears on the public Job Board and is matched to available players by position, age group and region.
           </p>
-          <JobPostForm supabase={supabase} user={user} onSaved={() => { setActiveTab('profile'); setNotice('Position posted to job board.') }} />
+          <JobPostForm supabase={supabase} user={user} profile={profile} onSaved={() => { setActiveTab('profile'); setNotice('Position posted to job board.') }} />
         </SectionCard>
       )}
 
@@ -1669,7 +1729,7 @@ function AgentDashboard({ supabase, user, profile }) {
 
 // ——— Academy dashboard ————————————————————————————————————————————————————————
 
-function AcademyDashboard({ supabase, user, profile }) {
+function AcademyDashboard({ supabase, user, profile, onContactUs }) {
   const [academy, setAcademy] = useState(null)
   const [club,    setClub]    = useState(null)
   const [draft,   setDraft]   = useState(null)
@@ -1694,16 +1754,20 @@ function AcademyDashboard({ supabase, user, profile }) {
         if (!alive) return
         if (ae) { setError(ae.message); setLoading(false); return }
         let clubData = null, playerCount = null, jobCount = null
+        let accessReqs = 0, trials = 0
         if (ac?.club_id) {
-          const [{ data: cl }, { count: pc }, { count: jc }] = await Promise.all([
+          const [{ data: cl }, { count: pc }, { count: jc }, { count: arc }, { count: tc }] = await Promise.all([
             supabase.from('clubs').select('id, name, country, about, website, sports, status, logo_path').eq('id', ac.club_id).maybeSingle(),
             supabase.from('players').select('id', { count: 'exact', head: true }).eq('academy_id', ac.id),
             supabase.from('jobs').select('id', { count: 'exact', head: true }).eq('posted_by', user.id).eq('status', 'open'),
+            supabase.from('access_requests').select('id', { count: 'exact', head: true }).eq('agent_user_id', user.id),
+            supabase.from('tryouts').select('id', { count: 'exact', head: true }).eq('posted_by', user.id).eq('status', 'open'),
           ])
           clubData = cl; playerCount = pc ?? 0; jobCount = jc ?? 0
+          accessReqs = arc ?? 0; trials = tc ?? 0
         }
         if (!alive) return
-        setAcademy(ac); setClub(clubData); setStats({ players: playerCount, jobs: jobCount })
+        setAcademy(ac); setClub(clubData); setStats({ players: playerCount, jobs: jobCount, accessReqs, trials })
         setLogoUrl(clubData?.logo_path || null)
         const a = ac ?? {}, c = clubData ?? {}
         setDraft({
@@ -1790,8 +1854,8 @@ function AcademyDashboard({ supabase, user, profile }) {
       <div className="row g-3 mb-4">
         <StatCard icon="bi-people"         label="Players"         value={stats.players ?? '—'} colour="var(--fc-gradient-primary)" />
         <StatCard icon="bi-briefcase"      label="Active jobs"     value={stats.jobs    ?? '—'} colour="var(--fc-gradient-gold)" />
-        <StatCard icon="bi-shield-check"   label="Access requests" value="—"                    colour="linear-gradient(135deg,#6f42c1,#9d63e8)" />
-        <StatCard icon="bi-calendar-event" label="Active trials"   value="—"                    colour="linear-gradient(135deg,#198754,#20c997)" />
+        <StatCard icon="bi-shield-check"   label="Access requests" value={stats.accessReqs ?? '—'}              colour="linear-gradient(135deg,#6f42c1,#9d63e8)" />
+        <StatCard icon="bi-calendar-event" label="Active trials"   value={stats.trials ?? '—'}                 colour="linear-gradient(135deg,#198754,#20c997)" />
       </div>
 
       {error  && <div className="alert alert-danger"  role="alert">{error}</div>}
@@ -1799,7 +1863,7 @@ function AcademyDashboard({ supabase, user, profile }) {
 
       {/* Tab switcher */}
       <ul className="nav nav-tabs mb-4" role="tablist">
-        {[['profile','bi-building','Club Profile'],['squad','bi-people','Squad Roster'],['post-update','bi-megaphone','Post Match Update'],['post-job','bi-briefcase-fill','Post a Job'],['post-tryout','bi-calendar2-plus','Post Tournament'],['recommend','bi-send-check','Recommend Player'],['cv','bi-file-earmark-person','Upload CV'],['verify','bi-patch-check','Get Verified']].map(([tab, icon, label]) => (
+        {[['profile','bi-building','Club Profile'],['squad','bi-people','Squad Roster'],['post-update','bi-megaphone','Post Match Update'],['post-job','bi-briefcase-fill','Post a Job'],['post-tryout','bi-calendar2-plus','Post Tournament'],['recommend','bi-send-check','Recommend Player'],['groups','bi-collection','My Groups'],['education','bi-mortarboard','Sport Education'],['cv','bi-file-earmark-person','Upload CV'],['verify','bi-patch-check','Get Verified']].map(([tab, icon, label]) => (
           <li className="nav-item" key={tab}>
             <button className={`nav-link d-flex align-items-center gap-2${activeTab === tab ? ' active' : ''}`} type="button" role="tab" onClick={() => setActiveTab(tab)}>
               <i className={`bi ${icon}`} aria-hidden="true" />{label}
@@ -1810,6 +1874,9 @@ function AcademyDashboard({ supabase, user, profile }) {
           </li>
         ))}
       </ul>
+
+      {activeTab === 'groups' && <GroupsPage supabase={supabase} user={user} embedded />}
+      {activeTab === 'education' && <SportEducationPage supabase={supabase} user={user} userRole="academy" onSignup={null} isAdmin={false} />}
 
       {activeTab === 'profile' && draft && (
         <form onSubmit={save}>
@@ -1932,13 +1999,13 @@ function AcademyDashboard({ supabase, user, profile }) {
       {/* —— Demo Flow 1: Club posts Player / Staff job —————————————————————— */}
       {activeTab === 'post-job' && (
         <SectionCard title="Post a Job">
-          <JobPostForm supabase={supabase} user={user} onSaved={() => { setActiveTab('profile'); setStats((s) => ({ ...s, jobs: (s.jobs ?? 0) + 1 })); setNotice('Job posted.') }} />
+          <JobPostForm supabase={supabase} user={user} profile={profile} onSaved={() => { setActiveTab('profile'); setStats((s) => ({ ...s, jobs: (s.jobs ?? 0) + 1 })); setNotice('Job posted.') }} />
         </SectionCard>
       )}
 
       {activeTab === 'cv' && (
         <SectionCard title="Upload CV / Résumé">
-          <p className="text-muted small mb-3">Upload your club&apos;s representative CV, portfolio, or company profile document. Stored privately.</p>
+          <p className="text-muted small mb-3">Your CV is stored privately and only shared with clubs, academies and agents you directly apply to or approve.</p>
           <CvOnlyForm supabase={supabase} user={user} onDone={() => setNotice('CV uploaded successfully.')} />
         </SectionCard>
       )}
@@ -1956,7 +2023,7 @@ function AcademyDashboard({ supabase, user, profile }) {
 // ——— Sports Analyst dashboard ——————————————————————————————————————————————————
 // Uses coach_profiles table (profiles.role = 'sports_analyst')
 
-function SportsAnalystDashboard({ supabase, user, profile }) {
+function SportsAnalystDashboard({ supabase, user, profile, onContactUs }) {
   const [analyst,    setAnalyst]    = useState(null)
   const [draft,      setDraft]      = useState(null)
   const [saving,     setSaving]     = useState(false)
@@ -1965,6 +2032,7 @@ function SportsAnalystDashboard({ supabase, user, profile }) {
   const [loading,    setLoading]    = useState(true)
   const [activeTab,  setActiveTab]  = useState('profile')
   const [feedPrompt, setFeedPrompt] = useState('')
+  const [rosterCount, setRosterCount] = useState(null)
   const [recPlayers, setRecPlayers] = useState([])
   const [recSearch,  setRecSearch]  = useState('')
   const [recPlayer,  setRecPlayer]  = useState('')
@@ -1975,14 +2043,17 @@ function SportsAnalystDashboard({ supabase, user, profile }) {
 
   useEffect(() => {
     let alive = true
-    supabase.from('coach_profiles')
-      .select('id, full_name, sport, preferred_role, experience_years, current_club, nationality, gender, about, achievements, badges, open_to_work, linkedin, is_public, facebook_url, instagram_url, twitter_url, youtube_url, tiktok_url, website_url')
-      .eq('user_id', user.id).maybeSingle()
-      .then(({ data, error: err }) => {
-        if (!alive) return
-        if (err) setError(err.message)
-        const c = data ?? {}
-        setAnalyst(data)
+    Promise.all([
+      supabase.from('coach_profiles')
+        .select('id, full_name, sport, preferred_role, experience_years, current_club, nationality, gender, about, achievements, badges, open_to_work, linkedin, is_public, facebook_url, instagram_url, twitter_url, youtube_url, tiktok_url, website_url')
+        .eq('user_id', user.id).maybeSingle(),
+      supabase.from('player_rosters').select('id', { count: 'exact', head: true }).eq('owner_id', user.id),
+    ]).then(([{ data, error: err }, { count: rCount }]) => {
+      if (!alive) return
+      if (err) setError(err.message)
+      setRosterCount(rCount ?? 0)
+      const c = data ?? {}
+      setAnalyst(data)
         setDraft({
           full_name:        c.full_name        ?? profile.full_name ?? '',
           sport:            c.sport            ?? 'football',
@@ -2086,9 +2157,9 @@ function SportsAnalystDashboard({ supabase, user, profile }) {
       {/* Verification Status Card */}
       <VerificationStatusCard profile={profile} user={user} />
       <div className="row g-3 mb-4">
-        <StatCard icon="bi-graph-up-arrow" label="Reports filed"     value="—" colour="var(--fc-gradient-primary)" />
-        <StatCard icon="bi-camera-video"   label="Clips analysed"    value="—" colour="linear-gradient(135deg,#6f42c1,#9d63e8)" />
-        <StatCard icon="bi-people"         label="Players tracked"   value="—" colour="var(--fc-gradient-gold)" />
+        <StatCard icon="bi-graph-up-arrow" label="Reports filed"     value="—"               colour="var(--fc-gradient-primary)" />
+        <StatCard icon="bi-camera-video"   label="Clips analysed"    value="—"               colour="linear-gradient(135deg,#6f42c1,#9d63e8)" />
+        <StatCard icon="bi-people"         label="Rosters"           value={rosterCount ?? '—'} colour="var(--fc-gradient-gold)" />
         <StatCard icon="bi-eye"            label="Visibility"        value={draft?.is_public ? 'Public' : 'Private'} colour={draft?.is_public ? 'linear-gradient(135deg,#198754,#20c997)' : 'linear-gradient(135deg,#6c757d,#adb5bd)'} />
       </div>
 
@@ -2105,6 +2176,9 @@ function SportsAnalystDashboard({ supabase, user, profile }) {
           ['post-position','bi-briefcase-fill',     'Post Position Needed'],
           ['apply-jobs',   'bi-briefcase',          'Browse Jobs'],
           ['find-players', 'bi-person-arms-up',     'Find Players'],
+          ['roster',       'bi-collection-fill',    'My Players'],
+          ['groups',       'bi-collection',         'My Groups'],
+          ['education',    'bi-mortarboard',        'Sport Education'],
           ['cv',           'bi-file-earmark-person','Upload CV'],
           ['verify',       'bi-patch-check',        'Get Verified'],
         ].map(([tab, icon, label]) => (
@@ -2121,6 +2195,10 @@ function SportsAnalystDashboard({ supabase, user, profile }) {
       </ul>
 
       {/* Profile form */}
+      {activeTab === 'groups' && <GroupsPage supabase={supabase} user={user} embedded />}
+      {activeTab === 'roster' && <PlayerRosterPage supabase={supabase} user={user} profile={profile} />}
+      {activeTab === 'education' && <SportEducationPage supabase={supabase} user={user} userRole="sports_analyst" onSignup={null} isAdmin={false} />}
+
       {activeTab === 'profile' && draft && (
         <form onSubmit={save}>
           <SectionCard title="Sports Analyst profile">
@@ -2232,7 +2310,7 @@ function SportsAnalystDashboard({ supabase, user, profile }) {
       {activeTab === 'post-position' && (
         <SectionCard title="Post Player Position Needed">
           <p className="text-muted small mb-4">Based on your analysis, post a specific player position needed on behalf of a club.</p>
-          <JobPostForm supabase={supabase} user={user} onSaved={() => { setActiveTab('profile'); setNotice('Position posted to job board.') }} />
+          <JobPostForm supabase={supabase} user={user} profile={profile} onSaved={() => { setActiveTab('profile'); setNotice('Position posted to job board.') }} />
         </SectionCard>
       )}
 
@@ -2278,8 +2356,8 @@ function SportsAnalystDashboard({ supabase, user, profile }) {
 
       {/* Upload CV */}
       {activeTab === 'cv' && (
-        <SectionCard title="Upload CV / Portfolio">
-          <p className="text-muted small mb-3">Upload your analyst CV, reports portfolio, or methodology document. Stored privately.</p>
+        <SectionCard title="Upload CV / Résumé">
+          <p className="text-muted small mb-3">Upload your club&apos;s representative CV, portfolio, or company profile document. Stored privately.</p>
           <CvOnlyForm supabase={supabase} user={user} onDone={() => setNotice('CV uploaded successfully.')} />
         </SectionCard>
       )}
@@ -2543,10 +2621,12 @@ function AdminDashboard({ supabase, user }) {
           .order('submitted_at', { ascending: false })
           .limit(200),
         // 2. ALL profiles that are unverified or pending (no documents required)
+        // NOTE: 'verified' profiles are excluded — they have already been approved
         supabase.from('profiles')
           .select('id, email, full_name, role, verification_status, avatar_path, created_at, sport, status')
           .in('verification_status', ['unverified', 'pending', 'rejected'])
           .neq('role', 'super_admin')
+          .neq('status', 'active') // already active/verified users not needed
           .order('created_at', { ascending: false })
           .limit(300),
       ]).then(async ([{ data: reqs, error: rErr }, { data: unverifiedProfs, error: profErr }]) => {
@@ -2597,11 +2677,13 @@ function AdminDashboard({ supabase, user }) {
             license_path: null, fifa_agent_id: null, fa_verification_body: null,
           }))
 
-        // Merge: real requests first, then profiles without requests
-        setVerifQueue([...requestEntries, ...noRequestEntries])
+        // Merge: real requests first (exclude approved), then profiles without requests
+        // Approved entries are removed from queue — they are verified and don't need action
+        const filteredRequests = requestEntries.filter(r => r.status !== 'approved')
+        setVerifQueue([...filteredRequests, ...noRequestEntries])
 
-        // Update pending count
-        const totalPending = requestEntries.filter(r => r.status === 'pending').length
+        // Update pending count — only unverified/pending entries
+        const totalPending = filteredRequests.filter(r => r.status === 'pending').length
           + noRequestEntries.filter(r => r.status === 'pending' || r.status === 'unverified').length
         setPendingVerifCount(totalPending)
       })
@@ -2964,6 +3046,8 @@ function AdminDashboard({ supabase, user }) {
     ['reports',      'bi-flag-fill',           `Reports${reportQueue.length > 0 ? ` (${reportQueue.length})` : ''}`],
     ['duplicates',   'bi-files',               'Duplicates'],
     ['flagged',      'bi-exclamation-triangle-fill', 'Fee-Flagged'],
+    ['education',    'bi-mortarboard-fill',    'Sport Education'],
+    ['groups',       'bi-collection',          'Groups'],
   ]
   return (
     <>
@@ -3853,7 +3937,6 @@ function AdminDashboard({ supabase, user }) {
               ['all',        'All',          verifQueue.length],
               ['pending',    'Pending',       verifQueue.filter(r=>r.status==='pending').length],
               ['unverified', 'Unverified',    verifQueue.filter(r=>r.status==='unverified').length],
-              ['approved',   'Approved',      verifQueue.filter(r=>r.status==='approved').length],
               ['rejected',   'Rejected',      verifQueue.filter(r=>r.status==='rejected').length],
             ].map(([key, label, count]) => (
               <li className="nav-item" key={key}>
@@ -4505,6 +4588,14 @@ function AdminDashboard({ supabase, user }) {
         </div>
       )}
 
+      {activeTab === 'education' && (
+        <SportEducationPage supabase={supabase} user={user} userRole="super_admin" onSignup={null} isAdmin={true} />
+      )}
+
+      {activeTab === 'groups' && (
+        <GroupsPage supabase={supabase} user={user} embedded />
+      )}
+
     </>
   )
 }
@@ -4870,7 +4961,7 @@ function AccountDetails({ supabase, user, profile, onProfileSaved }) {
 
 // ——— Main Dashboard shell —————————————————————————————————————————————————————
 
-function Dashboard({ supabase, user, onBack }) {
+function Dashboard({ supabase, user, onBack, onCommunity, onContactUs, onProfileSaved }) {
   const [profile,     setProfile]     = useState(null)
   const [loading,     setLoading]     = useState(true)
   const [error,       setError]       = useState('')
@@ -4982,11 +5073,11 @@ function Dashboard({ supabase, user, onBack }) {
 
   const roleContent = () => {
     if (role === 'super_admin')    return <AdminDashboard        supabase={supabase} user={user} />
-    if (role === 'player')         return <PlayerDashboard       supabase={supabase} user={user} profile={profile} />
-    if (role === 'coach')          return <CoachDashboard        supabase={supabase} user={user} profile={profile} />
-    if (role === 'agent')          return <AgentDashboard        supabase={supabase} user={user} profile={profile} />
-    if (role === 'academy')        return <AcademyDashboard      supabase={supabase} user={user} profile={profile} />
-    if (role === 'sports_analyst') return <SportsAnalystDashboard supabase={supabase} user={user} profile={profile} />
+    if (role === 'player')         return <PlayerDashboard       supabase={supabase} user={user} profile={profile} onContactUs={onContactUs} />
+    if (role === 'coach')          return <CoachDashboard        supabase={supabase} user={user} profile={profile} onContactUs={onContactUs} />
+    if (role === 'agent')          return <AgentDashboard        supabase={supabase} user={user} profile={profile} onContactUs={onContactUs} />
+    if (role === 'academy')        return <AcademyDashboard      supabase={supabase} user={user} profile={profile} onContactUs={onContactUs} />
+    if (role === 'sports_analyst') return <SportsAnalystDashboard supabase={supabase} user={user} profile={profile} onContactUs={onContactUs} />
     return <div className="alert alert-warning">Unknown role <strong>{role}</strong>. Please contact support.</div>
   }
 
@@ -5063,7 +5154,8 @@ function Dashboard({ supabase, user, onBack }) {
           <div className="row g-4 align-items-start">
             <div className="col-12 col-lg-8 col-xl-9">{roleContent()}</div>
             <div className="col-12 col-lg-4 col-xl-3">
-              <AccountDetails supabase={supabase} user={user} profile={profile} onProfileSaved={(u) => setProfile((p) => ({ ...p, ...u }))} />
+              <AccountDetails supabase={supabase} user={user} profile={profile} onProfileSaved={(u) => { setProfile((p) => ({ ...p, ...u })); onProfileSaved?.(u) }} />
+              <FifaGuidanceCard onContactUs={onContactUs} variant="sidebar" />
               <div className="card p-4">
                 <h2 className="h6 fw-bold mb-3">Quick links</h2>
                 <ul className="list-unstyled small mb-0 d-grid gap-2">

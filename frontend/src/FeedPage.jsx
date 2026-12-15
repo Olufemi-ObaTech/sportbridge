@@ -296,8 +296,8 @@ function ComposeBox({ user, supabase, onPosted }) {
     return () => { alive = false }
   }, [supabase, user.id])
 
+  // Only verified members can host live and training sessions
   const canHostSessions = profile?.verification_status === 'verified'
-    && ['player', 'coach', 'sports_analyst', 'academy'].includes(profile.role)
 
   const submit = async (e) => {
     e.preventDefault()
@@ -308,7 +308,7 @@ function ComposeBox({ user, supabase, onPosted }) {
     if (containsFraudKeywords(body)) { setError('Post contains language associated with payment scams. Remove those phrases.'); return }
     if (postType === 'live' && !liveLink.trim()) { setError('A live stream link is required.'); return }
     if (postType === 'training' && !trainingLink.trim()) { setError('A training/meeting link is required.'); return }
-    if (postType !== 'update' && !canHostSessions) { setError('Complete account verification before posting live or training sessions.'); return }
+    if (postType !== 'update' && !canHostSessions) { setError('Only verified members can post live sessions or training. Complete verification in your dashboard first.'); return }
     const duration = postType === 'update' ? null : Number(trainingDuration)
     if (postType !== 'update' && (!Number.isInteger(duration) || duration < 1
       || (profile.role === 'player' && duration > MAX_PLAYER_TRAINING_MINUTES))) {
@@ -756,6 +756,30 @@ export default function FeedPage({ supabase, user, onSignup }) {
               <span>Legitimate agents never charge players. Always check the Verified ✓ badge before engaging.</span>
             </p>
           </div>
+
+          {/* FIFA Guidance card */}
+          <div className="card p-3 mb-3" style={{ border: '2px solid #F5B301', background: 'linear-gradient(135deg,#fffbea,#fff9e0)' }}>
+            <div className="d-flex align-items-center gap-2 mb-2">
+              <span className="d-inline-flex align-items-center justify-content-center rounded-circle flex-shrink-0"
+                style={{ width:32, height:32, background:'linear-gradient(135deg,#F5B301,#e09000)', color:'#fff', fontSize:14 }}>
+                <i className="bi bi-award-fill" />
+              </span>
+              <div className="fw-bold small" style={{ color:'#8a6000' }}>Free FIFA Guidance</div>
+            </div>
+            <p className="small mb-2" style={{ color:'#5a4000', lineHeight:1.5 }}>
+              Get free consultation on <strong>FIFA TMS</strong>, <strong>FIFA Connect</strong> and the <strong>FIFA Football Agent Exam</strong>.
+            </p>
+            <button type="button"
+              className="btn btn-warning btn-sm fw-bold w-100 d-flex align-items-center justify-content-center gap-1 mb-2"
+              style={{ color:'#071a3d' }}
+              onClick={() => onSignup?.('contact')}>
+              <i className="bi bi-award-fill" />Learn More
+            </button>
+            <div className="text-muted fst-italic text-center" style={{ fontSize:10 }}>
+              SportBridge is not affiliated with FIFA.
+            </div>
+          </div>
+
           {!user && (
             <div className="card p-3" style={{ background: 'var(--fc-gradient-primary)', color: '#fff', borderRadius: 'var(--fc-radius)' }}>
               <h2 className="h6 fw-bold mb-2">Join free today</h2>

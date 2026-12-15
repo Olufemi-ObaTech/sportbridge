@@ -4,6 +4,10 @@ import Dashboard from './Dashboard.jsx'
 import FeedPage from './FeedPage.jsx'
 import InboxPage from './InboxPage.jsx'
 import MembersDirectory from './MembersDirectory.jsx'
+import GroupsPage from './GroupsPage.jsx'
+import ContactPage from './ContactPage.jsx'
+import NotificationPopup from './NotificationPopup.jsx'
+import SportEducationPage from './SportEducationPage.jsx'
 import PaymentPage from './PaymentPage.jsx'
 import PlayerProfile from './PlayerProfile.jsx'
 import PlayerSearch from './PlayerSearch.jsx'
@@ -86,6 +90,17 @@ const roleCards = [
     heroCopy: 'Share your expertise.',
     copy: 'Build a professional profile, add courses and achievements, recommend players, and share analysis with the SportBridge community.',
     action: 'Register as a sports analyst',
+  },
+  {
+    accountRole: 'player',
+    cardIcon: 'bi-award-fill',
+    heroIcon: 'bi-award-fill',
+    title: 'Free FIFA Guidance',
+    heroTitle: 'FIFA Guidance',
+    heroCopy: 'Free FIFA TMS & Agent Exam help.',
+    copy: 'Get free consultation on FIFA TMS, FIFA Connect and the FIFA Football Agent Exam. Our team will guide you through the requirements and next steps — at no cost.',
+    action: 'Contact Admin for free help',
+    isFifa: true,
   },
 ]
 
@@ -858,14 +873,97 @@ function AuthModal({ onClose, initialMode, initialRole }) {
 
 // ─── App ─────────────────────────────────────────────────────────—————————————————————————————————————————————————————————————————————
 
+// Send welcome inbox message to new users (only once — checks if already sent)
+async function sendWelcomeMessageIfNew(user, supabase) {
+  if (!user?.id || !supabase) return
+  try {    // Check if user was created in last 5 minutes (new signup)
+    const createdAt = new Date(user.created_at || user.email_confirmed_at || 0)
+    const isNew = (Date.now() - createdAt.getTime()) < 5 * 60 * 1000
+    if (!isNew) return
+
+    // Find admin user
+    const { data: adminProfile } = await supabase
+      .from('profiles')
+      .select('id')
+      .in('role', ['super_admin', 'admin'])
+      .limit(1)
+      .maybeSingle()
+
+    if (!adminProfile?.id) return
+    if (adminProfile.id === user.id) return // admin is not new user
+
+    const welcomeMsg = `Welcome to SportBridge! 🎉⚽
+
+Your profile is your first impression. Complete profiles appear more often in searches and get noticed faster by clubs, academies, agents and scouts around the world.
+
+Take five minutes today to update your information:
+
+✅ Add a clear profile photo
+✅ Complete your role, location and background
+✅ Add your highlights, achievements and experience
+✅ Submit your documents to receive your Verified badge
+
+Verified members are trusted, and trusted members are noticed first.
+
+Open your dashboard and update your profile now. We're glad to have you!
+
+Warm regards,
+The SportBridge Team`
+
+    // Find or create conversation between admin and new user
+    const { data: existing } = await supabase
+      .from('conversations')
+      .select('id')
+      .or(`and(initiator_id.eq.${adminProfile.id},recipient_id.eq.${user.id}),and(initiator_id.eq.${user.id},recipient_id.eq.${adminProfile.id})`)
+      .limit(1)
+      .maybeSingle()
+
+    let convId = existing?.id
+    if (!convId) {
+      const { data: nc } = await supabase.from('conversations').insert({
+        initiator_id: adminProfile.id,
+        recipient_id: user.id,
+        subject: 'Welcome to SportBridge! Complete your profile ⚽',
+        last_message_at: new Date().toISOString(),
+      }).select('id').single()
+      convId = nc?.id
+    }
+
+    if (!convId) return
+
+    // Insert welcome message
+    await supabase.from('messages').insert({
+      conversation_id: convId,
+      sender_id: adminProfile.id,
+      content: welcomeMsg,
+    })
+
+    // Update conversation timestamp
+    await supabase.from('conversations')
+      .update({ last_message_at: new Date().toISOString() })
+      .eq('id', convId)
+
+    // Push notification
+    await supabase.from('notifications').insert({
+      user_id: user.id,
+      notification_type: 'admin_message',
+      data: { message: 'Welcome to SportBridge! Check your inbox to get started.' },
+    })
+  } catch (err) {
+    console.warn('Welcome message (non-critical):', err?.message)
+  }
+}
+
 function App() {
   const [view,            setView]            = useState('home')
   const [selectedPlayerId,setSelectedPlayerId]= useState(null)
   const [selectedMember,  setSelectedMember]  = useState(null) // { type, item } for Members Directory
-  const [inboxRecipient,  setInboxRecipient]  = useState(null) // { id, name, role } — pre-open a conversation
+  const [inboxRecipient,  setInboxRecipient]  = useState(null)
   const [user,            setUser]            = useState(null)
+  const [profileName,     setProfileName]     = useState('')  // full_name for navbar display
+  const [profileRole,     setProfileRole]     = useState('')  // role for navbar display
   const [accountStatus,   setAccountStatus]   = useState(null)
-  const [viewerVerified,  setViewerVerified]  = useState(false) // is the logged-in user verified?
+  const [viewerVerified,  setViewerVerified]  = useState(false)
   const [statusCheckKey,  setStatusCheckKey]  = useState(0)
   const [authOpen,        setAuthOpen]        = useState(false)
   const [authInitMode,    setAuthInitMode]    = useState('signin')
@@ -963,7 +1061,11 @@ function App() {
       setUser(u)
       setAccountStatus(u ? 'checking' : null)
       if (event === 'SIGNED_IN')  { setView('dashboard'); setAuthOpen(false) }
-      if (event === 'SIGNED_OUT') { setView('home'); setViewerVerified(false) }
+      if (event === 'SIGNED_OUT') { setView('home'); setViewerVerified(false); setProfileName(''); setProfileRole('') }
+      // Send welcome message to new users on first sign-up
+      if (event === 'SIGNED_IN' && u) {
+        sendWelcomeMessageIfNew(u, supabase)
+      }
     })
     return () => subscription.unsubscribe()
   }, [])
@@ -976,17 +1078,17 @@ function App() {
     let alive = true
     const checkStatus = async () => {
       const { data, error } = await supabase.from('profiles')
-        .select('status, verification_status').eq('id', user.id).single()
+        .select('status, verification_status, full_name, role').eq('id', user.id).single()
       if (alive) {
-        // If error is a permissions/not-found error, default to active so user
-        // can still access their dashboard — the profile may just not be readable
-        // due to RLS timing. Only block on explicit 'suspended' status.
         if (error) {
-          setAccountStatus('active') // assume active, let them in
+          setAccountStatus('active')
           setViewerVerified(false)
         } else {
           setAccountStatus(data?.status ?? 'active')
           setViewerVerified(data?.verification_status === 'verified')
+          // Set display name for navbar — full_name, fallback to email prefix
+          setProfileName(data?.full_name || user.email?.split('@')[0] || '')
+          setProfileRole(data?.role || '')
         }
       }
     }
@@ -1078,6 +1180,13 @@ function App() {
                   <li><button className="dropdown-item d-flex align-items-center gap-2" type="button"
                     onClick={() => { setView('members'); setMenuOpen(false); closeDropdownMenus(); window.scrollTo(0,0) }}>
                     <i className="bi bi-people text-primary" />Members Directory</button></li>
+                  <li><button className="dropdown-item d-flex align-items-center gap-2" type="button"
+                    onClick={() => { setView('education'); setMenuOpen(false); closeDropdownMenus(); window.scrollTo(0,0) }}>
+                    <i className="bi bi-mortarboard-fill text-primary" />Sport Education</button></li>
+                  <li><hr className="dropdown-divider" /></li>
+                  <li><button className="dropdown-item d-flex align-items-center gap-2" type="button"
+                    onClick={() => { setView('contact'); setMenuOpen(false); closeDropdownMenus(); window.scrollTo(0,0) }}>
+                    <i className="bi bi-envelope text-primary" />Contact Us</button></li>
                 </ul>
               </li>
             </ul>
@@ -1171,8 +1280,8 @@ function App() {
               {user ? (
                 <>
                   <li className="nav-item">
-                    <span className="nav-link d-none d-lg-inline" style={{ maxWidth: 180, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {user.email}
+                    <span className="nav-link d-none d-lg-inline" style={{ maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {profileName || user.email?.split('@')[0] || user.email}
                     </span>
                   </li>
                   <li className="nav-item">
@@ -1244,7 +1353,9 @@ function App() {
             )}
           </div>
         ) : view === 'dashboard' && user ? (
-          <Dashboard supabase={supabase} user={user} onBack={() => setView('home')} onCommunity={() => setView('feed')} />
+          <Dashboard supabase={supabase} user={user} onBack={() => setView('home')} onCommunity={() => setView('feed')} onContactUs={() => { setView('contact'); window.scrollTo(0,0) }}
+            onProfileSaved={(p) => { if (p?.full_name) setProfileName(p.full_name) }}
+          />
         ) : view === 'player' && selectedPlayerId ? (
           <PlayerProfile
             playerId={selectedPlayerId}
@@ -1261,6 +1372,7 @@ function App() {
           <FeedPage supabase={supabase} user={user} onSignup={openSignup} />
         ) : view === 'inbox' ? (
           <InboxPage supabase={supabase} user={user} onSignup={openSignup}
+            viewerVerified={viewerVerified}
             startConvWith={inboxRecipient}
             onConvStarted={() => setInboxRecipient(null)}
           />
@@ -1277,6 +1389,17 @@ function App() {
               window.scrollTo(0, 0)
             }}
           />
+        ) : view === 'groups' ? (
+          <GroupsPage supabase={supabase} user={user} onSignup={openSignup} />
+        ) : view === 'education' ? (
+          <SportEducationPage
+            supabase={supabase} user={user}
+            userRole={viewerVerified ? 'coach' : null}
+            onSignup={openSignup}
+            isAdmin={false}
+          />
+        ) : view === 'contact' ? (
+          <ContactPage onSignup={openSignup} />
         ) : view === 'pricing' ? (
           <PaymentPage user={user} onSignup={openSignup} onBack={() => setView('home')} />
         ) : (
@@ -1379,16 +1502,17 @@ function App() {
                     <div className="d-flex flex-column gap-3">
                       {roleCards.map((role) => (
                         <button
-                          key={role.accountRole}
+                          key={role.accountRole + (role.isFifa ? '-fifa-hero' : '')}
                           type="button"
                           className="btn text-start p-0 border-0"
                           onClick={() => {
-                            if (user) {
-                              // Logged-in users → Members Directory filtered by role
+                            if (role.isFifa) {
+                              setView('contact')
+                              window.scrollTo(0, 0)
+                            } else if (user) {
                               setView('members')
                               window.scrollTo(0, 0)
                             } else {
-                              // Guest users → Create Account
                               openSignup(role.accountRole)
                             }
                           }}
@@ -1404,17 +1528,17 @@ function App() {
                             onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(255,255,255,.12)'}
                             onMouseLeave={(e) => e.currentTarget.style.background = 'rgba(255,255,255,.06)'}
                           >
-                            <span className={`fc-icon-badge flex-shrink-0${role.accountRole === 'player' ? ' fc-icon-badge-gold' : ''}`}
-                              style={{ width: 44, height: 44, fontSize: '1.1rem' }}>
+                            <span className={`fc-icon-badge flex-shrink-0${role.accountRole === 'player' && !role.isFifa ? ' fc-icon-badge-gold' : ''}`}
+                              style={{ width: 44, height: 44, fontSize: '1.1rem', ...(role.isFifa ? { background: 'linear-gradient(135deg,#F5B301,#e09000)' } : {}) }}>
                               <i className={`bi ${role.heroIcon}`} aria-hidden="true" />
                             </span>
                             <div>
                               <div className="fw-bold text-white" style={{ fontSize: 14 }}>{role.heroTitle}</div>
                               <div style={{ fontSize: 12, color: 'rgba(247,249,248,.65)' }}>
-                                {user ? 'Browse directory →' : role.heroCopy}
+                                {role.isFifa ? 'Free FIFA TMS, Connect & Agent Exam help →' : user ? 'Browse directory →' : role.heroCopy}
                               </div>
                             </div>
-                            <i className={`bi ${user ? 'bi-people-fill' : 'bi-arrow-right'} ms-auto text-white opacity-50`} aria-hidden="true" />
+                            <i className={`bi ${role.isFifa ? 'bi-award-fill' : user ? 'bi-people-fill' : 'bi-arrow-right'} ms-auto text-white opacity-50`} aria-hidden="true" />
                           </div>
                         </button>
                       ))}
@@ -1476,27 +1600,37 @@ function App() {
 
               <div className="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-4 pb-5">
                 {roleCards.map((role) => (
-                  <div className="col" key={role.accountRole}>
-                    <div className="card h-100 p-4" style={{ border: 'none' }}>
-                      <span className={`fc-icon-badge mb-3${role.accountRole === 'player' ? ' fc-icon-badge-gold' : ''}`}>
+                  <div className="col" key={role.accountRole + (role.isFifa ? '-fifa' : '')}>
+                    <div className={`card h-100 p-4 ${role.isFifa ? 'border-warning' : ''}`}
+                      style={{ border: role.isFifa ? '2px solid #F5B301' : 'none', background: role.isFifa ? 'linear-gradient(135deg,#fffbea,#fff9e0)' : '' }}>
+                      <span className={`fc-icon-badge mb-3${role.accountRole === 'player' && !role.isFifa ? ' fc-icon-badge-gold' : ''}`}
+                        style={role.isFifa ? { background: 'linear-gradient(135deg,#F5B301,#e09000)' } : {}}>
                         <i className={`bi ${role.cardIcon}`} aria-hidden="true" />
                       </span>
-                      <h2 className="h5">{role.title}</h2>
+                      <h2 className="h5" style={role.isFifa ? { color: '#8a6000' } : {}}>{role.title}</h2>
                       <p className="text-muted">{role.copy}</p>
-                      <button
-                        type="button"
-                        className="fw-semibold btn btn-link p-0 justify-content-start"
-                        onClick={() => {
-                          if (user) {
-                            setView('members')
-                            window.scrollTo(0, 0)
-                          } else {
-                            openSignup(role.accountRole)
-                          }
-                        }}
-                      >
-                        {user ? 'Browse directory' : role.action} <i className={`bi ${user ? 'bi-people-fill' : 'bi-arrow-right'}`} aria-hidden="true" />
-                      </button>
+                      {role.isFifa ? (
+                        <div>
+                          <button
+                            type="button"
+                            className="btn btn-warning fw-bold btn-sm d-inline-flex align-items-center gap-2 mb-2"
+                            style={{ color: '#071a3d' }}
+                            onClick={() => { setView('contact'); window.scrollTo(0,0) }}>
+                            <i className="bi bi-award-fill" />Free FIFA Guidance →
+                          </button>
+                          <div className="small text-muted fst-italic" style={{ fontSize: 10 }}>
+                            SportBridge is an independent platform and is not affiliated with FIFA.
+                          </div>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          className="fw-semibold btn btn-link p-0 justify-content-start"
+                          onClick={() => { if (user) { setView('members'); window.scrollTo(0, 0) } else { openSignup(role.accountRole) } }}
+                        >
+                          {user ? 'Browse directory' : role.action} <i className={`bi ${user ? 'bi-people-fill' : 'bi-arrow-right'}`} aria-hidden="true" />
+                        </button>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -1631,6 +1765,8 @@ function App() {
                 <li><button className="btn btn-link link-light link-underline-opacity-0 p-0 small" type="button" onClick={() => { setView('tryouts'); window.scrollTo(0,0) }}>Tryouts</button></li>
                 <li><button className="btn btn-link link-light link-underline-opacity-0 p-0 small" type="button" onClick={() => { setView('feed'); window.scrollTo(0,0) }}>Feed</button></li>
                 <li><button className="btn btn-link link-light link-underline-opacity-0 p-0 small" type="button" onClick={() => { setView('members'); window.scrollTo(0,0) }}>Members Directory</button></li>
+                <li><button className="btn btn-link link-light link-underline-opacity-0 p-0 small" type="button" onClick={() => { setView('education'); window.scrollTo(0,0) }}>Sport Education</button></li>
+                <li><button className="btn btn-link link-light link-underline-opacity-0 p-0 small" type="button" onClick={() => { setView('contact'); window.scrollTo(0,0) }}>Contact Us</button></li>
                 <li><button className="btn btn-link link-light link-underline-opacity-0 p-0 small" type="button" onClick={() => { setView('pricing'); window.scrollTo(0,0) }}>Pricing</button></li>
               </ul>
             </div>
@@ -1638,13 +1774,16 @@ function App() {
               <h2 className="h6 text-uppercase text-white-50">Join</h2>
               <ul className="list-unstyled small">
                 {roleCards.map((role) => (
-                  <li key={role.accountRole}>
+                  <li key={role.accountRole + (role.isFifa ? '-footer' : '')}>
                     <button
                       className="btn btn-link link-light link-underline-opacity-0 p-0"
                       type="button"
-                      onClick={() => openSignup(role.accountRole)}
+                      onClick={() => {
+                        if (role.isFifa) { setView('contact'); window.scrollTo(0,0) }
+                        else openSignup(role.accountRole)
+                      }}
                     >
-                      {role.title.replace('For ', '')}
+                      {role.isFifa ? 'Free FIFA Guidance' : role.title.replace('For ', '')}
                     </button>
                   </li>
                 ))}
@@ -1686,6 +1825,13 @@ function App() {
           onClose={() => setAuthOpen(false)}
         />
       )}
+
+      {/* Real-time popup notifications — all users + admin */}
+      <NotificationPopup
+        supabase={supabase}
+        user={user}
+        isAdmin={viewerVerified && user}
+      />
     </div>
   )
 }
