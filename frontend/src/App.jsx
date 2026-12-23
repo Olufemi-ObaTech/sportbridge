@@ -19,7 +19,7 @@ import footballImage from '../../public/img/football-stadium.jpg'
 import footballStandImage from '../../public/img/football-stadium1.jpg'
 import logoMark from '../../public/img/logo-mark.svg'
 import worldCupBallImage from '../../public/img/world-cup-ball.avif'
-import { supabase } from './lib/supabase'
+import { supabase, getStorageUrl } from './lib/supabase'
 import { BASKETBALL_ENABLED } from './lib/features'
 import { getPreferredLanguage, observeLocalization, SUPPORTED_LANGUAGES } from './lib/i18n.js'
 
@@ -128,16 +128,9 @@ function passwordStrength(pw) {
 const _strengthLabel = ['', 'Weak', 'Fair', 'Good', 'Strong']
 const _strengthClass = ['', 'weak', 'fair', 'good', 'strong']
 
-// ─── Storage URL helper ───────────────────────────────────────────────────────
-// Converts a Supabase storage path to a full public URL.
-// Paths that already start with 'http' are returned as-is.
-function storageUrl(supabaseClient, path, bucket = 'public-media') {
-  if (!path || !supabaseClient) return null
-  if (path.startsWith('http')) return path
-  try {
-    const { data } = supabaseClient.storage.from(bucket).getPublicUrl(path)
-    return data?.publicUrl || null
-  } catch { return null }
+// ─── Storage URL helper (delegates to supabase.js getStorageUrl) ─────────────
+function storageUrl(_supabaseClient, path, bucket = 'public-media') {
+  return getStorageUrl(path, bucket)
 }
 
 // ─── CommunityProfilesSection — visible to ALL users (including guests) ───────

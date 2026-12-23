@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { containsContactInfo, containsFraudKeywords, MAX_PLAYER_TRAINING_MINUTES } from './lib/features'
 import { validateImage, validateVideo } from './lib/uploadGuards'
+import { getStorageUrl } from './lib/supabase'
 import VerifiedBadge from './VerifiedBadge.jsx'
 import FeeSafetyNotice from './FeeSafetyNotice.jsx'
 
@@ -129,8 +130,17 @@ function PostCard({ post, user, supabase, onDelete, onLikeToggle, onCommentAdded
         {/* Author row */}
         <div className="d-flex justify-content-between align-items-start mb-2">
           <div className="d-flex align-items-center gap-2">
+            {post.author_profile?.avatar_path
+              ? <img
+                  src={getStorageUrl(post.author_profile.avatar_path)}
+                  alt={authorName}
+                  className="rounded-circle flex-shrink-0"
+                  style={{ width: 40, height: 40, objectFit: 'cover' }}
+                  onError={e => { e.target.style.display='none'; e.target.nextSibling.style.display='flex' }}
+                />
+              : null}
             <span className="d-inline-flex align-items-center justify-content-center rounded-circle flex-shrink-0"
-              style={{ width: 40, height: 40, background: ROLE_COLORS[role] || 'var(--fc-gradient-primary)', color: role === 'coach' ? '#000' : '#fff', fontSize: 16 }}>
+              style={{ width: 40, height: 40, background: ROLE_COLORS[role] || 'var(--fc-gradient-primary)', color: role === 'coach' ? '#000' : '#fff', fontSize: 16, display: post.author_profile?.avatar_path ? 'none' : 'flex' }}>
               <i className={`bi ${ROLE_ICONS[role] || 'bi-person-circle'}`} />
             </span>
             <div>
@@ -566,7 +576,7 @@ export default function FeedPage({ supabase, user, onSignup }) {
     if (replace) { setLoading(true) } else { setLoadingMore(true) }
     if (replace) setFeedError('')
 
-    const profileJoin = user ? `, author_profile:profiles!author_id (full_name, role)` : ''
+    const profileJoin = `, author_profile:profiles!author_id (full_name, role, avatar_path)`
     const badgeJoin = `, author_badge:profiles!author_id(role, verification_status)`
     const commentJoin = user ? `, author:profiles!user_id (full_name)` : ''
 

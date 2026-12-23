@@ -15,3 +15,12 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   auth: { persistSession: true, autoRefreshToken: true },
   global: { fetch: (url, options = {}) => fetch(url, { ...options, signal: AbortSignal.timeout(15000) }) },
 })
+
+// Build a Supabase Storage public URL directly (synchronous, no API call needed).
+// bucket defaults to 'public-media'. Returns null if path is empty.
+export function getStorageUrl(path, bucket = 'public-media') {
+  if (!path) return null
+  if (path.startsWith('http')) return path
+  const base = 'https://qnueqhlxmtkvecppygrk.supabase.co/storage/v1/object/public'
+  return `${base}/${bucket}/${path}`
+}

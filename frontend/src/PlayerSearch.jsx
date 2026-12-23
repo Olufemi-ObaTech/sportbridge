@@ -7,6 +7,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { FOOTBALL_POSITIONS, AGE_GROUPS, REGIONS } from './lib/features'
+import { getStorageUrl } from './lib/supabase'
 import VerifiedBadge from './VerifiedBadge.jsx'
 
 // ─── constants ────────────────────────────────────────────────────────────────
@@ -451,11 +452,7 @@ export default function PlayerSearch({ supabase, onPlayerClick }) {
                     {/* Avatar */}
                     <div className="flex-shrink-0">
                       {p.primary_photo_path
-                        ? <img src={
-                            p.primary_photo_path.startsWith('http')
-                              ? p.primary_photo_path
-                              : (supabase?.storage.from('public-media').getPublicUrl(p.primary_photo_path).data?.publicUrl || p.primary_photo_path)
-                          } alt="" className="rounded-circle"
+                        ? <img src={getStorageUrl(p.primary_photo_path)} alt="" className="rounded-circle"
                             style={{ width: 52, height: 52, objectFit: 'cover' }} loading="lazy" />
                         : (
                           <div className="rounded-circle d-flex align-items-center justify-content-center"
