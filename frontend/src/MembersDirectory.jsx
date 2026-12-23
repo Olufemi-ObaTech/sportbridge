@@ -9,6 +9,7 @@ import { useEffect, useState } from 'react'
 import ReportProfileButton from './ReportProfileButton.jsx'
 import VerifiedBadge from './VerifiedBadge.jsx'
 import { COUNTRIES, STAFF_ROLES, AGENT_TYPES, ANALYST_SPECIALISATIONS } from './lib/features.js'
+import { supabase, getStorageUrl } from './lib/supabase'
 
 // ─── Role metadata ─────────────────────────────────────────────────────────────
 const ROLE_META = {
@@ -35,7 +36,7 @@ function RoleAvatar({ role, size = 64, name, photoUrl }) {
   if (photoUrl) {
     return (
       <img
-        src={photoUrl}
+        src={getStorageUrl(photoUrl) || photoUrl}
         alt={name || 'Profile photo'}
         className="rounded-circle flex-shrink-0"
         style={{ width: size, height: size, objectFit: 'cover', flexShrink: 0 }}
