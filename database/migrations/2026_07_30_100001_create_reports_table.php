@@ -19,9 +19,14 @@ return new class extends Migration
             $table->timestamp('reviewed_at')->nullable();
             $table->timestamps();
 
-            // One open report per reporter/target pair - resubmitting just adds noise,
-            // not signal (see ReportController::store).
-            $table->unique(['reporter_id', 'reported_user_id', 'status']);
+            // Plain (non-unique) index: the reporter/target/status triple can
+            // legitimately repeat over time (report -> dismissed -> re-report
+            // -> dismissed again), and ReportService::markActioned() bulk-updates
+            // several rows to the same status at once - a unique index on the
+            // triple turns those into SQL violations. The "one OPEN report per
+            // reporter/target pair" rule is enforced in ReportController::store
+            // instead, which is where a duplicate should actually be caught.
+            $table->index(['reporter_id', 'reported_user_id', 'status']);
         });
     }
 

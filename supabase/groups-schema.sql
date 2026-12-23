@@ -82,26 +82,32 @@ CREATE POLICY "group_meetings: admin all" ON public.group_meetings FOR ALL TO au
 
 CREATE POLICY "groups: read public" ON public.groups FOR SELECT USING (is_private = false);
 CREATE POLICY "groups: read member" ON public.groups FOR SELECT TO authenticated
-  USING (EXISTS (SELECT 1 FROM public.group_members WHERE group_id = id AND user_id = auth.uid() AND status = 'active'));
+  USING (public.user_is_group_member(id, (SELECT auth.uid())));
 CREATE POLICY "groups: insert own" ON public.groups FOR INSERT TO authenticated WITH CHECK (created_by = auth.uid());
 CREATE POLICY "groups: update admin" ON public.groups FOR UPDATE TO authenticated
-  USING (EXISTS (SELECT 1 FROM public.group_members WHERE group_id = id AND user_id = auth.uid() AND role = 'admin'));
+  USING (public.user_is_group_admin(id, (SELECT auth.uid())));
 
 CREATE POLICY "group_members: read" ON public.group_members FOR SELECT TO authenticated
-  USING (EXISTS (SELECT 1 FROM public.group_members gm WHERE gm.group_id = group_id AND gm.user_id = auth.uid() AND gm.status = 'active'));
+  USING (
+    -- Uses user_is_group_member() SECURITY DEFINER function to avoid
+    -- recursive RLS evaluation (querying group_members from within a
+    -- group_members policy causes infinite recursion in Postgres).
+    public.user_is_group_member(group_id, (SELECT auth.uid()))
+    OR user_id = (SELECT auth.uid())
+  );
 CREATE POLICY "group_members: insert" ON public.group_members FOR INSERT TO authenticated WITH CHECK (true);
 CREATE POLICY "group_members: own" ON public.group_members FOR UPDATE TO authenticated
   USING (user_id = auth.uid());
 
 CREATE POLICY "group_messages: read" ON public.group_messages FOR SELECT TO authenticated
-  USING (EXISTS (SELECT 1 FROM public.group_members WHERE group_id = group_messages.group_id AND user_id = auth.uid() AND status = 'active'));
+  USING (public.user_is_group_member(group_id, (SELECT auth.uid())));
 CREATE POLICY "group_messages: insert" ON public.group_messages FOR INSERT TO authenticated
-  WITH CHECK (sender_id = auth.uid() AND EXISTS (SELECT 1 FROM public.group_members WHERE group_id = group_messages.group_id AND user_id = auth.uid() AND status = 'active'));
+  WITH CHECK (sender_id = (SELECT auth.uid()) AND public.user_is_group_member(group_id, (SELECT auth.uid())));
 
 CREATE POLICY "group_meetings: read" ON public.group_meetings FOR SELECT TO authenticated
-  USING (EXISTS (SELECT 1 FROM public.group_members WHERE group_id = group_meetings.group_id AND user_id = auth.uid() AND status = 'active'));
+  USING (public.user_is_group_member(group_id, (SELECT auth.uid())));
 CREATE POLICY "group_meetings: insert" ON public.group_meetings FOR INSERT TO authenticated
-  WITH CHECK (created_by = auth.uid() AND EXISTS (SELECT 1 FROM public.group_members WHERE group_id = group_meetings.group_id AND user_id = auth.uid() AND status = 'active'));
+  WITH CHECK (created_by = (SELECT auth.uid()) AND public.user_is_group_member(group_id, (SELECT auth.uid())));
 CREATE POLICY "group_meetings: delete" ON public.group_meetings FOR DELETE TO authenticated
   USING (created_by = auth.uid());
 

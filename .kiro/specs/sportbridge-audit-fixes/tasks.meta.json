@@ -1,0 +1,572 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Deduplicate `.env`: collapse the two `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` pairs into one production pair, remove or placeholder-mark unused Supabase keys (`SUPABASE_DB_PASSWORD`, stale anon keys), and confirm every consumed key appears exactly once. _Requirements: 2.1, 2.3_": [
+      {
+        "executionId": "f5893fc6-d45a-4354-926f-b2f06e86b66b",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797842181801
+      },
+      {
+        "executionId": "f5893fc6-d45a-4354-926f-b2f06e86b66b",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797842211064
+      },
+      {
+        "executionId": "f5893fc6-d45a-4354-926f-b2f06e86b66b",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797842657822
+      }
+    ],
+    "1.2 Move secrets out of tracked content: untrack `.env` if git tracks it, keep real SMTP/Supabase/VAPID/admin values only in the local `.env`, make `.env.example` placeholder-only while mirroring every consumed key (including `ADMIN_*`, `VAPID_*`, both Supabase pairs), and add a short credential-rotation note to the setup docs. _Requirements: 2.2, 5.1_": [
+      {
+        "executionId": "f5893fc6-d45a-4354-926f-b2f06e86b66b",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797842182042
+      },
+      {
+        "executionId": "f5893fc6-d45a-4354-926f-b2f06e86b66b",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797842669402
+      },
+      {
+        "executionId": "f5893fc6-d45a-4354-926f-b2f06e86b66b",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797842925896
+      }
+    ],
+    "1.3 Confirm `config('app.admin')` resolves for `AdminSeeder` (env names match `config/app.php`'s `admin` block) and record the values local seeding will use. _Requirements: 1.1_": [
+      {
+        "executionId": "f5893fc6-d45a-4354-926f-b2f06e86b66b",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797842182340
+      },
+      {
+        "executionId": "f5893fc6-d45a-4354-926f-b2f06e86b66b",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797842938463
+      },
+      {
+        "executionId": "f5893fc6-d45a-4354-926f-b2f06e86b66b",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797843737024
+      }
+    ],
+    "2.1 Extend `database/seeders/DatabaseSeeder.php` to call `AdminSeeder`, `DemoSeeder`, and `DemoCredentialsSeeder` in a dependency-safe order. Do not call `BasketballDemoSeeder` this pass (deferred by user decision); leave the class intact for a one-line re-enable later. _Requirements: 1.1, 1.2_": [
+      {
+        "executionId": "f5893fc6-d45a-4354-926f-b2f06e86b66b",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797842182535
+      },
+      {
+        "executionId": "f5893fc6-d45a-4354-926f-b2f06e86b66b",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797843746275
+      },
+      {
+        "executionId": "f5893fc6-d45a-4354-926f-b2f06e86b66b",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797844039955
+      },
+      {
+        "executionId": "f9c72c6b-e007-4274-ba72-6c43799c3770",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797871609201
+      }
+    ],
+    "2.2 Run `php artisan db:fresh-all --seed` locally (output captured to a log file because the foreground terminal is unreliable), then verify: `migrate:status` shows no pending/failed migrations; `users` contains the admin and the `demo.*@sportbridge.test` credential accounts; football demo rows exist (players, teams, jobs, feed); basketball tables remain present with no bulk demo rows this pass; `football_connect_admin` record tables exist. _Requirements: 1.1, 1.2, 1.3, 1.4_": [
+      {
+        "executionId": "f5893fc6-d45a-4354-926f-b2f06e86b66b",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797842182736
+      },
+      {
+        "executionId": "98a5ae72-20dd-41c0-bf1e-e7515ec91157",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797870173733
+      },
+      {
+        "executionId": "f9c72c6b-e007-4274-ba72-6c43799c3770",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797871591382
+      }
+    ],
+    "2.3 Prove authentication works for the admin and one demo account per role through the login route (or an artisan-based credential check when HTTP tooling is unavailable), capturing each result. _Requirements: 1.2_": [
+      {
+        "executionId": "f5893fc6-d45a-4354-926f-b2f06e86b66b",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797842183034
+      },
+      {
+        "executionId": "f9c72c6b-e007-4274-ba72-6c43799c3770",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797871617912
+      },
+      {
+        "executionId": "2f803fc1-feb6-467f-9515-851c3ed9f06b",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797871970514
+      },
+      {
+        "executionId": "49280f3e-3890-4f84-b27a-385e04fe828d",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797872167762
+      },
+      {
+        "executionId": "49280f3e-3890-4f84-b27a-385e04fe828d",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797872182947
+      },
+      {
+        "executionId": "49280f3e-3890-4f84-b27a-385e04fe828d",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797872664940
+      }
+    ],
+    "3.1 Resolve the dangling references: reconstruct `fix-public-badge-relationships.sql`, `trust-safety-upgrade.sql`, `patch-missing-columns.sql`, `seed-local-demo-accounts.sql`, and `seed.sql` from the behavior the README describes, or rewrite every reference to point at files that exist. _Requirements: 3.2_": [
+      {
+        "executionId": "f5893fc6-d45a-4354-926f-b2f06e86b66b",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797842183321
+      },
+      {
+        "executionId": "49280f3e-3890-4f84-b27a-385e04fe828d",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797872168160
+      },
+      {
+        "executionId": "49280f3e-3890-4f84-b27a-385e04fe828d",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797872675981
+      },
+      {
+        "executionId": "49280f3e-3890-4f84-b27a-385e04fe828d",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797873796906
+      }
+    ],
+    "3.2 Walk every statement in `supabase/schema.sql`, `supabase/migrations/*.sql`, and the topical fix/patch files (`fix-profiles-rls.sql`, `patch-player-search-permissions.sql`, `fix-members-directory.sql`, `fix-feed-media.sql`, `fix-availability-constraint.sql`, `groups-schema.sql`, `sport-education-schema.sql`, `ofa-courses-seed.sql`, `welcome-message-trigger.sql`, `cleanup-unused-tables.sql`, `STEP1-cleanup.sql`, `COMPLETE-SETUP.sql`) against run order, fixing unresolved table/column/function/policy references and guarding rerunnable claims (drop-if-exists, `on conflict`, `if exists`). _Requirements: 3.3, 3.4_": [
+      {
+        "executionId": "f5893fc6-d45a-4354-926f-b2f06e86b66b",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797842187053
+      },
+      {
+        "executionId": "49280f3e-3890-4f84-b27a-385e04fe828d",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797872168342
+      },
+      {
+        "executionId": "49280f3e-3890-4f84-b27a-385e04fe828d",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797873810032
+      },
+      {
+        "executionId": "955e1edd-dd9a-47a8-a330-5d5df80fd25e",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797874442282
+      },
+      {
+        "executionId": "955e1edd-dd9a-47a8-a330-5d5df80fd25e",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797874717789
+      }
+    ],
+    "3.3 Audit `supabase/demo/*.sql` step order (step1–step6) plus `create-female-demo-accounts.sql`, `setup-new-demo-profiles.sql`, `fix-demo-passwords.sql`, `fix-login-now.sql`, `disable-email-confirm.sql`, `delete-old-demo-accounts.sql`, `FINAL-seed-60-users.sql`: every referenced email/id/column must be created by an earlier step, and step6's verification queries must be achievable. _Requirements: 3.3, 3.5_": [
+      {
+        "executionId": "f5893fc6-d45a-4354-926f-b2f06e86b66b",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797842187437
+      },
+      {
+        "executionId": "49280f3e-3890-4f84-b27a-385e04fe828d",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797872168717
+      },
+      {
+        "executionId": "955e1edd-dd9a-47a8-a330-5d5df80fd25e",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797874734257
+      },
+      {
+        "executionId": "955e1edd-dd9a-47a8-a330-5d5df80fd25e",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797875604535
+      }
+    ],
+    "3.4 Write `supabase/RUNBOOK.md` with the exact ordered SQL list for a fresh project and the additional ordered list for an existing project, including the demo sequence and the first-admin promotion snippet. _Requirements: 3.1, 3.2_": [
+      {
+        "executionId": "f5893fc6-d45a-4354-926f-b2f06e86b66b",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797842187783
+      },
+      {
+        "executionId": "49280f3e-3890-4f84-b27a-385e04fe828d",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797872168997
+      },
+      {
+        "executionId": "955e1edd-dd9a-47a8-a330-5d5df80fd25e",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797875609241
+      }
+    ],
+    "4.1 Review `bootstrap/`, `config/`, `routes/`, and middleware wiring: every route middleware alias (`role`, `status`, guest redirect, locale, sport, security headers) must be registered, route model bindings must resolve, and scheduled/console entries must reference existing command signatures. _Requirements: 4.1_": [
+      {
+        "executionId": "f5893fc6-d45a-4354-926f-b2f06e86b66b",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797842188144
+      },
+      {
+        "executionId": "49280f3e-3890-4f84-b27a-385e04fe828d",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797872169269
+      },
+      {
+        "executionId": "955e1edd-dd9a-47a8-a330-5d5df80fd25e",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797875627453
+      },
+      {
+        "executionId": "834b1c18-72a0-4c08-a5a0-8662f1e1111d",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797875902928
+      },
+      {
+        "executionId": "df58f963-3849-4b0e-aa71-da7aab816d5d",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797876007085
+      },
+      {
+        "executionId": "f391d560-98f2-42c1-826c-29989faa95d0",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797876780437
+      },
+      {
+        "executionId": "f391d560-98f2-42c1-826c-29989faa95d0",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797877680507
+      }
+    ],
+    "4.2 Review `app/Models/**` (including `Basketball/*` and `Admin/*`), `app/Services/*`, `app/Jobs/*`, `app/Events/*`, `app/Notifications/*`, and `app/Imports/*`: connection names must match the physical database layout, no query may join or foreign-key across physical databases, notification channels/jobs must resolve to existing tables and drivers, and every referenced relation/column must exist in the migrated schemas. _Requirements: 1.3, 4.1_": [
+      {
+        "executionId": "f5893fc6-d45a-4354-926f-b2f06e86b66b",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797842188502
+      },
+      {
+        "executionId": "49280f3e-3890-4f84-b27a-385e04fe828d",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797872169549
+      },
+      {
+        "executionId": "f391d560-98f2-42c1-826c-29989faa95d0",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797877686411
+      }
+    ],
+    "4.3 Review `app/Http/Controllers/**`, `app/Http/Requests/**`, and `app/Policies/**`: referenced policies must exist and be discoverable, request rules must reference present validation syntax, and controller calls must match model/service signatures. _Requirements: 4.1_": [
+      {
+        "executionId": "f5893fc6-d45a-4354-926f-b2f06e86b66b",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797842188740
+      },
+      {
+        "executionId": "49280f3e-3890-4f84-b27a-385e04fe828d",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797872169927
+      },
+      {
+        "executionId": "f391d560-98f2-42c1-826c-29989faa95d0",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797877708561
+      },
+      {
+        "executionId": "f391d560-98f2-42c1-826c-29989faa95d0",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797879891923
+      }
+    ],
+    "4.4 Read the root-level failure snapshots (`phpunit_err.txt`, `phpunit_final.txt`, `phpunit_out.txt`, `phpunit_out2.txt`, `phpunit_output.txt`, `test_audit.txt`, `test_ci.txt`, `test_final.txt`, `test_final2.txt`, `test_final3.txt`, `test_out.txt`, `test_pre.txt`, `test_single.txt`, `test2.txt`), triage every recorded failure as code-caused or environment-caused, and fix each code-caused defect. _Requirements: 4.5_": [
+      {
+        "executionId": "f5893fc6-d45a-4354-926f-b2f06e86b66b",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797842189217
+      },
+      {
+        "executionId": "49280f3e-3890-4f84-b27a-385e04fe828d",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797872170304
+      },
+      {
+        "executionId": "955e1edd-dd9a-47a8-a330-5d5df80fd25e",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797875633384
+      },
+      {
+        "executionId": "f391d560-98f2-42c1-826c-29989faa95d0",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797879901701
+      }
+    ],
+    "4.5 After fixes, run the full Laravel test suite once in single-run mode (no watchers) with output captured to a file, fix anything still failing due to audited defects, and record the final pass/fail summary. _Requirements: 4.3_": [
+      {
+        "executionId": "f5893fc6-d45a-4354-926f-b2f06e86b66b",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797842189535
+      },
+      {
+        "executionId": "49280f3e-3890-4f84-b27a-385e04fe828d",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797872170733
+      },
+      {
+        "executionId": "f391d560-98f2-42c1-826c-29989faa95d0",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797879914379
+      }
+    ],
+    "5.1 Review every `frontend/src/*.jsx` page/form component and `frontend/src/lib/*.js` module (including `SportEducationPage.jsx`, `supabase.js`, `i18n.js`, `uploadGuards.js`, `verificationId.js`, `features.js`, `notify.js`): imports must resolve to existing exports, no undefined variables or dead handlers, form validation rules must be coherent, and every `import.meta.env` key must be declared in `frontend/.env.example`. _Requirements: 4.2_": [
+      {
+        "executionId": "f5893fc6-d45a-4354-926f-b2f06e86b66b",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797842189956
+      },
+      {
+        "executionId": "49280f3e-3890-4f84-b27a-385e04fe828d",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797872170997
+      },
+      {
+        "executionId": "f391d560-98f2-42c1-826c-29989faa95d0",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797879944426
+      },
+      {
+        "executionId": "43f91be8-9130-4ec9-8571-b0d2a1781ecc",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797880612483
+      },
+      {
+        "executionId": "43f91be8-9130-4ec9-8571-b0d2a1781ecc",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797884919016
+      }
+    ],
+    "5.2 Review `frontend/public/sw.js`, `frontend/public/manifest.json`, `api/notify.js`, `resources/js/modules/push-subscribe.js`, Vercel/notify endpoint wiring, and the two password-fix scripts: push/VAPID flow must match the Laravel push subscription API, no browser-reachable code may use a service-role key, and deployed endpoint paths must match frontend calls. _Requirements: 4.2_": [
+      {
+        "executionId": "f5893fc6-d45a-4354-926f-b2f06e86b66b",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797842190411
+      },
+      {
+        "executionId": "49280f3e-3890-4f84-b27a-385e04fe828d",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797872171215
+      },
+      {
+        "executionId": "43f91be8-9130-4ec9-8571-b0d2a1781ecc",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797884926356
+      }
+    ],
+    "5.3 After fixes, run the frontend production build (`npm run build` inside `frontend/`) once with output captured, and resolve any build errors. _Requirements: 4.4_": [
+      {
+        "executionId": "f5893fc6-d45a-4354-926f-b2f06e86b66b",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797842190816
+      },
+      {
+        "executionId": "49280f3e-3890-4f84-b27a-385e04fe828d",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797872171445
+      },
+      {
+        "executionId": "43f91be8-9130-4ec9-8571-b0d2a1781ecc",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797880628250
+      },
+      {
+        "executionId": "43f91be8-9130-4ec9-8571-b0d2a1781ecc",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797884931792
+      }
+    ],
+    "6.1 Update the setup/README notes with the verified local workflow: XAMPP MySQL prerequisite, `php artisan db:fresh-all --seed`, `php artisan serve` on `http://localhost:8000` matching `APP_URL`, the Apache `public/index.php` alternative, and the Supabase runbook pointer. _Requirements: 5.1_": [
+      {
+        "executionId": "f5893fc6-d45a-4354-926f-b2f06e86b66b",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797842191119
+      },
+      {
+        "executionId": "49280f3e-3890-4f84-b27a-385e04fe828d",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797872171685
+      },
+      {
+        "executionId": "43f91be8-9130-4ec9-8571-b0d2a1781ecc",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797884938502
+      }
+    ],
+    "6.2 Delete audit scratch outputs (`kiro_check.ps1` if recreated, root-level `phpunit_*.txt`, `test_*.txt`, `test2.txt`) after their findings are consumed or recorded, preserving all user-authored documents and assets. _Requirements: 6.1_": [
+      {
+        "executionId": "f5893fc6-d45a-4354-926f-b2f06e86b66b",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797842191422
+      },
+      {
+        "executionId": "49280f3e-3890-4f84-b27a-385e04fe828d",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797872171967
+      },
+      {
+        "executionId": "43f91be8-9130-4ec9-8571-b0d2a1781ecc",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797884946114
+      }
+    ],
+    "7.1 Perform the security review across auth/session config, registration and verification flows, role/status middleware enforcement, upload validation and bucket boundaries, notification/push endpoints, API token issuance, security headers/CSP, rate limiting on sensitive routes, `.env` secret handling, and Supabase RLS files; record findings with severity and file references. _Requirements: 7.1_": [
+      {
+        "executionId": "f5893fc6-d45a-4354-926f-b2f06e86b66b",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797842191914
+      },
+      {
+        "executionId": "49280f3e-3890-4f84-b27a-385e04fe828d",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797872172210
+      },
+      {
+        "executionId": "43f91be8-9130-4ec9-8571-b0d2a1781ecc",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797884982560
+      },
+      {
+        "executionId": "c1fa6c83-4e15-46c9-92b8-82d6c5d3af5d",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797887209711
+      },
+      {
+        "executionId": "38189169-7c63-41d7-ac9a-b1cc529f1d5d",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797919925439
+      }
+    ],
+    "7.2 Apply safe, locally verifiable hardening fixes with minimal diffs (enforce the notify endpoint shared secret with the frontend sending the header, throttle login/report/auth-sensitive routes, complete `SecurityHeaders` output) while keeping tests and the frontend build green. _Requirements: 7.2_": [
+      {
+        "executionId": "f5893fc6-d45a-4354-926f-b2f06e86b66b",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797842192961
+      },
+      {
+        "executionId": "49280f3e-3890-4f84-b27a-385e04fe828d",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797872172534
+      },
+      {
+        "executionId": "38189169-7c63-41d7-ac9a-b1cc529f1d5d",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797919936559
+      }
+    ],
+    "7.3 Write root-level `SECURITY-NOTES.md` listing remaining operator actions — credential rotation for exposed secrets, production HTTPS/session-cookie flags, stricter CSP, Supabase RLS audit steps, git-history purge guidance — with priorities. _Requirements: 7.3_": [
+      {
+        "executionId": "f5893fc6-d45a-4354-926f-b2f06e86b66b",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797842193949
+      },
+      {
+        "executionId": "49280f3e-3890-4f84-b27a-385e04fe828d",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797872172797
+      },
+      {
+        "executionId": "38189169-7c63-41d7-ac9a-b1cc529f1d5d",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797919941300
+      }
+    ],
+    "5.4 Remove every Netlify artifact and standardize deployment on Vercel only: grep the whole repo for Netlify references (docs, scripts, function headers such as `api/notify.js`, `supabase/README.md`, `DEPLOYMENT.md`, frontend docs) and delete or rewrite them to Vercel-only wording; confirm the root and `frontend/vercel.json` remain the single deployment configuration and that no file instructs a Netlify deploy. Document that deleting any live Netlify project is an operator action outside the repo. _Requirements: 5.2_": [
+      {
+        "executionId": "49280f3e-3890-4f84-b27a-385e04fe828d",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797872173143
+      },
+      {
+        "executionId": "43f91be8-9130-4ec9-8571-b0d2a1781ecc",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797884951839
+      }
+    ],
+    "6.3 Optionally document (not execute) the git history purge steps for the previously committed secrets, since rotation happens outside the repo. _Requirements: 2.2_": [
+      {
+        "executionId": "e0cb503a-2340-4341-852a-e2613e3827c6",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797922221079
+      },
+      {
+        "executionId": "c5af2b3a-77f6-4d33-8237-8c72addcead6",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797924710727
+      },
+      {
+        "executionId": "d7f78a79-843c-4380-86aa-839960f79dbb",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797925912401
+      },
+      {
+        "executionId": "f381cc70-709e-4797-a3ca-022f9cd10cf5",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797935892299
+      }
+    ],
+    "2.4 Deferred basketball enablement: when the user says basketball is live again, add `BasketballDemoSeeder` back to `DatabaseSeeder` (and keep `DemoCredentialsSeeder`'s basketball accounts), re-run `db:fresh-all --seed`, and verify basketball rows and logins the same way. Not part of this pass. _Requirements: 1.2_": [
+      {
+        "executionId": "c5af2b3a-77f6-4d33-8237-8c72addcead6",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797924711592
+      },
+      {
+        "executionId": "d7f78a79-843c-4380-86aa-839960f79dbb",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797925911781
+      },
+      {
+        "executionId": "d7f78a79-843c-4380-86aa-839960f79dbb",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797925923776
+      },
+      {
+        "executionId": "f381cc70-709e-4797-a3ca-022f9cd10cf5",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797935893489
+      },
+      {
+        "executionId": "1173abaf-ed14-40bc-a64a-df7fe48c68f5",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797954492286
+      },
+      {
+        "executionId": "a0d4c224-dfb3-4c8c-85d7-b70699278afc",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797963230548
+      },
+      {
+        "executionId": "afd4dfcf-e5e8-424c-8839-5d3c3b6b888e",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1797963294892
+      },
+      {
+        "executionId": "9d81e3ce-c415-4d5b-909a-6ab0916f304a",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1798049554151
+      },
+      {
+        "executionId": "9e89bb78-8118-4f69-9468-7a8bb6af9fb8",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1798060079117
+      }
+    ]
+  }
+}

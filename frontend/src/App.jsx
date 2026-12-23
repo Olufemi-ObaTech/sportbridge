@@ -128,6 +128,18 @@ function passwordStrength(pw) {
 const _strengthLabel = ['', 'Weak', 'Fair', 'Good', 'Strong']
 const _strengthClass = ['', 'weak', 'fair', 'good', 'strong']
 
+// ─── Storage URL helper ───────────────────────────────────────────────────────
+// Converts a Supabase storage path to a full public URL.
+// Paths that already start with 'http' are returned as-is.
+function storageUrl(supabaseClient, path, bucket = 'public-media') {
+  if (!path || !supabaseClient) return null
+  if (path.startsWith('http')) return path
+  try {
+    const { data } = supabaseClient.storage.from(bucket).getPublicUrl(path)
+    return data?.publicUrl || null
+  } catch { return null }
+}
+
 // ─── CommunityProfilesSection — visible to ALL users (including guests) ───────
 // Replaces the old "Scout the next generation / Player Directory" section.
 // Shows profiles from ALL roles pulled from Supabase, with role tabs.
@@ -235,7 +247,7 @@ function CommunityProfilesSection({ supabase, user, viewerVerified, onSignup, on
           sub3:     p.current_club || null,
           role:     'player',
           verified: profileMap[p.profile_id]?.verification_status === 'verified',
-          photoUrl: p.primary_photo_path || profileMap[p.profile_id]?.avatar_path || null,
+          photoUrl: storageUrl(supabase, p.primary_photo_path) || storageUrl(supabase, profileMap[p.profile_id]?.avatar_path) || null,
           onClick:  onPlayerClick ? () => onPlayerClick(p.profile_id) : null,
           cta:      'View profile →',
         }))
@@ -249,7 +261,7 @@ function CommunityProfilesSection({ supabase, user, viewerVerified, onSignup, on
           sub3:     c.current_club || null,
           role:     'coach',
           verified: profileMap[c.user_id]?.verification_status === 'verified',
-          photoUrl: c.photo_path || profileMap[c.user_id]?.avatar_path || null,
+          photoUrl: storageUrl(supabase, c.photo_path) || storageUrl(supabase, profileMap[c.user_id]?.avatar_path) || null,
           onClick:  onMemberClick ? () => onMemberClick('coach', c) : null,
           cta:      'View profile →',
         }))
@@ -263,7 +275,7 @@ function CommunityProfilesSection({ supabase, user, viewerVerified, onSignup, on
           sub3:     null,
           role:     'agent',
           verified: profileMap[a.user_id]?.verification_status === 'verified',
-          photoUrl: a.photo_path || profileMap[a.user_id]?.avatar_path || null,
+          photoUrl: storageUrl(supabase, a.photo_path) || storageUrl(supabase, profileMap[a.user_id]?.avatar_path) || null,
           onClick:  onMemberClick ? () => onMemberClick('agent', a) : null,
           cta:      'View profile →',
         }))
@@ -291,7 +303,7 @@ function CommunityProfilesSection({ supabase, user, viewerVerified, onSignup, on
           sub3:     null,
           role:     'sports_analyst',
           verified: a.verification_status === 'verified',
-          photoUrl: profileMap[a.id]?.avatar_path || null,
+          photoUrl: storageUrl(supabase, profileMap[a.id]?.avatar_path) || null,
           onClick:  onMemberClick ? () => onMemberClick('sports_analyst', a) : null,
           cta:      'View profile →',
         }))
@@ -317,7 +329,7 @@ function CommunityProfilesSection({ supabase, user, viewerVerified, onSignup, on
             sub3:     pl?.current_club ?? null,
             role:     p.role,
             verified: p.verification_status === 'verified',
-            photoUrl: pl?.primary_photo_path || p.avatar_path || null,
+            photoUrl: storageUrl(supabase, pl?.primary_photo_path) || storageUrl(supabase, p.avatar_path) || null,
             onClick:  isPlayer && onPlayerClick
                         ? () => onPlayerClick(p.id)
                         : (onMemberClick && roleType && roleItem
@@ -1052,9 +1064,15 @@ function App() {
     if (!supabase) return
     supabase.auth.getSession().then(({ data }) => {
       const u = data.session?.user ?? null
-      setUser(u)
-      setAccountStatus(u ? 'checking' : null)
-      if (u) setView('dashboard')
+      // Only restore to dashboard if the session is genuinely valid
+      // (has an access token that hasn't expired). An expired session
+      // will trigger SIGNED_OUT shortly after, which resets view to 'home'.
+      const isValid = u && data.session?.expires_at
+        ? data.session.expires_at * 1000 > Date.now()
+        : !!u
+      setUser(isValid ? u : null)
+      setAccountStatus(isValid ? 'checking' : null)
+      if (isValid) setView('dashboard')
     })
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       const u = session?.user ?? null
@@ -1062,6 +1080,19 @@ function App() {
       setAccountStatus(u ? 'checking' : null)
       if (event === 'SIGNED_IN')  { setView('dashboard'); setAuthOpen(false) }
       if (event === 'SIGNED_OUT') { setView('home'); setViewerVerified(false); setProfileName(''); setProfileRole('') }
+      // PASSWORD_RECOVERY: Only open the auth modal if the user intentionally
+      // followed a password reset link (URL contains ?reset=1 or has a hash
+      // token from Supabase). Otherwise ignore — prevents spurious modal on
+      // direct auth.users SQL edits in Supabase dashboard.
+      if (event === 'PASSWORD_RECOVERY') {
+        const isIntentionalReset = window.location.search.includes('reset=1') ||
+          window.location.hash.includes('type=recovery')
+        if (isIntentionalReset) {
+          setAuthInitMode('reset')
+          setAuthOpen(true)
+        }
+        return
+      }
       // Send welcome message to new users on first sign-up
       if (event === 'SIGNED_IN' && u) {
         sendWelcomeMessageIfNew(u, supabase)
@@ -1081,7 +1112,9 @@ function App() {
         .select('status, verification_status, full_name, role').eq('id', user.id).single()
       if (alive) {
         if (error) {
-          setAccountStatus('active')
+          // Log the actual error for debugging — visible in browser console
+          console.warn('[SportBridge] Profile load error:', error.code, error.message, error.hint)
+          setAccountStatus('unavailable')
           setViewerVerified(false)
         } else {
           setAccountStatus(data?.status ?? 'active')
@@ -1103,7 +1136,7 @@ function App() {
       window.clearInterval(interval)
       document.removeEventListener('visibilitychange', onVisibilityChange)
     }
-  }, [user?.id, statusCheckKey])
+  }, [user?.id, user?.email, statusCheckKey])
 
   return (
     <div ref={appRootRef} data-bs-theme={darkTheme ? 'dark' : 'light'}>
@@ -1394,12 +1427,12 @@ function App() {
         ) : view === 'education' ? (
           <SportEducationPage
             supabase={supabase} user={user}
-            userRole={viewerVerified ? 'coach' : null}
+            userRole={profileRole || null}
             onSignup={openSignup}
             isAdmin={false}
           />
         ) : view === 'contact' ? (
-          <ContactPage onSignup={openSignup} />
+          <ContactPage user={user} onSignup={openSignup} />
         ) : view === 'pricing' ? (
           <PaymentPage user={user} onSignup={openSignup} onBack={() => setView('home')} />
         ) : (
@@ -1767,7 +1800,9 @@ function App() {
                 <li><button className="btn btn-link link-light link-underline-opacity-0 p-0 small" type="button" onClick={() => { setView('members'); window.scrollTo(0,0) }}>Members Directory</button></li>
                 <li><button className="btn btn-link link-light link-underline-opacity-0 p-0 small" type="button" onClick={() => { setView('education'); window.scrollTo(0,0) }}>Sport Education</button></li>
                 <li><button className="btn btn-link link-light link-underline-opacity-0 p-0 small" type="button" onClick={() => { setView('contact'); window.scrollTo(0,0) }}>Contact Us</button></li>
-                <li><button className="btn btn-link link-light link-underline-opacity-0 p-0 small" type="button" onClick={() => { setView('pricing'); window.scrollTo(0,0) }}>Pricing</button></li>
+                {profileRole === 'super_admin' && (
+                  <li><button className="btn btn-link link-light link-underline-opacity-0 p-0 small" type="button" onClick={() => { setView('pricing'); window.scrollTo(0,0) }}>Pricing</button></li>
+                )}
               </ul>
             </div>
             <div className="col-6 col-sm-6 col-lg-3">

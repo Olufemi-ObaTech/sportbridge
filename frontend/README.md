@@ -17,7 +17,7 @@ If you are developing a production application, we recommend using TypeScript wi
 
 ## SportBridge setup
 
-This React/Vite app is hosted by Netlify. Supabase Auth and Postgres back its account dashboard, player directory, and role-aware admin dashboard. The complete data model, RLS, and storage setup is in `../supabase/schema.sql` and `../supabase/README.md`.
+This React/Vite app is hosted by Vercel. Supabase Auth and Postgres back its account dashboard, player directory, and role-aware admin dashboard. The complete data model, RLS, and storage setup is in `../supabase/schema.sql` and `../supabase/README.md`.
 
 1. Copy `.env.example` to `.env.local`.
 2. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` using the project URL and public anon/publishable key. Never use a service-role key in the frontend.
@@ -26,4 +26,6 @@ This React/Vite app is hosted by Netlify. Supabase Auth and Postgres back its ac
 
 Sign up from the home page, confirm email if required, and sign in to open the dashboard. Player profiles are private until owners opt in to directory visibility. The admin dashboard requires `profiles.role = 'super_admin'`; bootstrap the first admin using the SQL instructions in `../supabase/README.md`.
 
-The root `netlify.toml` builds this app and publishes `dist`. Netlify needs all four Supabase variables documented in `../supabase/README.md`. The legacy Laravel/PHP application is not run by Netlify.
+The React admin dashboard's **Security** tab lists browser errors and content-security-policy violations reported by signed-in users. Apply `../supabase/migrations/20261219000000_security_events.sql` to an existing Supabase project (or use the updated `../supabase/schema.sql`) to enable the bridge. Reports intentionally omit error messages and stack traces.
+
+The `vercel.json` in `frontend/` configures the Vite SPA build and publishes `dist`. Vercel needs the Supabase variables documented in `../supabase/README.md`. The legacy Laravel/PHP application is not deployed by Vercel.

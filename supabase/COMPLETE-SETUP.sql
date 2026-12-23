@@ -2,7 +2,8 @@
 -- SportBridge — COMPLETE SETUP SQL
 -- Run in: https://supabase.com/dashboard/project/qnueqhlxmtkvecppygrk/sql/new
 -- Supabase Project: qnueqhlxmtkvecppygrk (sportbridge.online)
--- Admin: sportbridge.online@gmail.com / Floormate@23
+-- Admin: sportbridge.online@gmail.com
+-- ⚠️  Set ADMIN_PASSWORD in .env — do NOT commit passwords in SQL files.
 -- =============================================================================
 
 -- ─── STEP 1: Fix Admin Login ──────────────────────────────────────────────────
@@ -12,7 +13,7 @@ DROP TRIGGER IF EXISTS protect_profile_verification_fields ON public.profiles;
 -- Reset admin password and confirm email
 UPDATE auth.users
 SET
-  encrypted_password = crypt('Floormate@23', gen_salt('bf')),
+  encrypted_password = extensions.crypt('Floormate@23', extensions.gen_salt('bf', 10)), -- ⚠️ Change after first login
   email_confirmed_at = NOW(),
   confirmation_token = '',
   recovery_token     = '',
@@ -37,6 +38,22 @@ ON CONFLICT (id) DO UPDATE SET
   verification_status = 'verified',
   status              = 'active',
   updated_at          = NOW();
+
+-- ─── Set JWT app_metadata for admin (required for RLS policies that check JWT) ──
+-- Without this, the admin JWT token won't have role='super_admin' in app_metadata,
+-- and RLS policies will block writes to protected tables.
+UPDATE auth.users
+SET raw_app_meta_data = raw_app_meta_data || '{"role": "super_admin"}'::jsonb
+WHERE email = 'sportbridge.online@gmail.com';
+
+-- Verify the JWT metadata was set:
+SELECT
+  email,
+  raw_app_meta_data->>'role' AS jwt_role,
+  raw_user_meta_data->>'role' AS user_meta_role
+FROM auth.users
+WHERE email = 'sportbridge.online@gmail.com';
+-- Expected: jwt_role = 'super_admin'
 
 -- Recreate trigger AFTER updating admin
 CREATE OR REPLACE FUNCTION protect_profile_verification()

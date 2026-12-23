@@ -2,9 +2,94 @@
 
 A multi-sport (football & basketball) talent and recruitment platform connecting **Academies/Clubs**, **Agents/Scouts**, and **Coaches/Managers**. Academies showcase players and post jobs. Agents discover players and request access to full profiles. Coaches browse and apply to jobs. A Super Admin moderates every account and piece of content.
 
-Production frontend: React/Vite in `frontend/`, hosted by Netlify and backed by Supabase. See [SYSTEM_GUIDE.md](SYSTEM_GUIDE.md) for roles, verification, moderation, payments, and product capabilities, and [DEPLOYMENT.md](DEPLOYMENT.md) for provider setup, database schema, and hosting.
+Production frontend: React/Vite in `frontend/`, hosted by Vercel and backed by Supabase. See [SYSTEM_GUIDE.md](SYSTEM_GUIDE.md) for roles, verification, moderation, payments, and product capabilities, and [DEPLOYMENT.md](DEPLOYMENT.md) for provider setup, database schema, and hosting.
 
-The Laravel 12/MySQL application below is the legacy implementation retained for local development and reference; it is not deployed by the Netlify/Supabase architecture.
+The Laravel 12/MySQL application below is the legacy implementation retained for local development and reference; it is not deployed by the Vercel/Supabase architecture.
+
+## Local Development Setup
+
+### Prerequisites
+
+- **XAMPP** (MySQL 8 must be running before any artisan command)
+- **PHP 8.2+** with extensions: `pdo_mysql`, `pdo_sqlite` (tests), `gd`, `zip`
+- **Composer 2.x**
+- **Node.js 18+** / npm
+
+### Step-by-step
+
+1. **Clone the repo and copy the environment file**
+
+   ```bash
+   git clone <repo-url> SportBridge
+   cd SportBridge
+   cp .env.example .env
+   ```
+
+   Open `.env` and fill in real values: MySQL credentials (`DB_USERNAME`, `DB_PASSWORD`), Brevo SMTP, Supabase keys, VAPID keys, and `ADMIN_EMAIL`/`ADMIN_PASSWORD` (the super-admin seed account).
+
+2. **Install PHP dependencies**
+
+   ```bash
+   composer install
+   ```
+
+3. **Generate the application key**
+
+   ```bash
+   php artisan key:generate
+   ```
+
+4. **Create all three databases, run all migrations, and seed**
+
+   ```bash
+   php artisan db:fresh-all --seed
+   ```
+
+   This single command drops and rebuilds `football_connect`, `football_connect_basketball`, and `football_connect_admin`, runs all migrations across all three connections, then runs `AdminSeeder` (creates the super-admin from `ADMIN_EMAIL`/`ADMIN_PASSWORD`), `DemoSeeder`, and `DemoCredentialsSeeder` (creates demo accounts for every role).
+
+   > **Do not use `php artisan migrate:fresh`** — it only touches the default connection and breaks the basketball and admin databases.
+
+5. **Start the application**
+
+   ```bash
+   php artisan serve
+   ```
+
+   The app runs at `http://localhost:8000`, matching `APP_URL` in `.env`.
+
+6. **Demo login credentials**
+
+   | Role | Email | Password |
+   |---|---|---|
+   | Super Admin | `sportbridge.online@gmail.com` (from `ADMIN_EMAIL`) | value from `ADMIN_PASSWORD` |
+   | Academy (football) | `demo.academy@sportbridge.test` | `Password!2026` |
+   | Agent (football) | `demo.agent@sportbridge.test` | `Password!2026` |
+   | Coach (football) | `demo.coach@sportbridge.test` | `Password!2026` |
+   | Player (football) | `demo.player@sportbridge.test` | `Password!2026` |
+   | Academy (basketball) | `demo.academy.b@sportbridge.test` | `Password!2026` |
+   | Agent (basketball) | `demo.agent.b@sportbridge.test` | `Password!2026` |
+   | Coach (basketball) | `demo.coach.b@sportbridge.test` | `Password!2026` |
+   | Player (basketball) | `demo.player.b@sportbridge.test` | `Password!2026` |
+
+7. **Alternative: XAMPP Apache**
+
+   If you prefer Apache over `php artisan serve`, point your browser to `http://localhost/SportBridge/public/` — Apache serves `public/index.php` directly. Run `php artisan storage:link` once to create the public storage symlink.
+
+8. **React frontend (Supabase)**
+
+   The React/Vite frontend lives in `frontend/`. For local frontend development:
+
+   ```bash
+   cd frontend
+   npm install
+   npm run dev
+   ```
+
+   The frontend is backed by Supabase (Postgres). See [supabase/RUNBOOK.md](supabase/RUNBOOK.md) for the exact ordered SQL files to execute against your Supabase project.
+
+9. **No push/deploy from local**
+
+   Test everything locally first. The React frontend deploys to Vercel; the Laravel app is not deployed by the Vercel/Supabase architecture — it is the local development and reference implementation only.
 
 ## Legacy Laravel stack
 
@@ -40,9 +125,9 @@ php artisan key:generate
 Edit `.env` and set your MySQL credentials (`DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`), then create all three physical databases — football, basketball, and the Super Admin's own reporting database (see "Three databases, on purpose" below):
 
 ```sql
-CREATE DATABASE sportbridge CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE DATABASE sportbridge_basketball CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE DATABASE sportbridge_admin CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE football_connect CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE football_connect_basketball CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE football_connect_admin CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
 Continue setup:
@@ -140,3 +225,15 @@ PUSHER_APP_CLUSTER=...
 7. **Mail**: point `MAIL_MAILER` at a real transactional provider (Postmark, SES, etc.) — registration/moderation/job-application notifications all send email.
 8. **Broadcasting**: configure real Pusher (or a Pusher-protocol-compatible) credentials if you want live chat instead of the polling fallback.
 9. **HTTPS**: terminate TLS in front of the app (load balancer/reverse proxy) and ensure `APP_URL` matches the public HTTPS URL so signed document links and asset URLs resolve correctly.
+
+## Security / credential rotation
+
+Live credentials live only in the local, git-ignored `.env` — never in `.env.example`, `frontend/.env.example`, commits, or any browser-reachable code. Because an earlier revision of this repository carried real values in a tracked `.env`, treat every secret from that period as exposed and rotate it on its provider:
+
+- **Brevo SMTP** (`MAIL_USERNAME` / `MAIL_PASSWORD`): generate a new SMTP key in the Brevo dashboard and replace it in `.env` (and in the serverless function's `BREVO_API_KEY` variable on Vercel).
+- **Supabase service role** (`SUPABASE_SERVICE_ROLE_KEY`): rotate the service-role JWT from the Supabase dashboard. It bypasses row-level security, so keep it server-side only.
+- **Supabase anon keys** (`SUPABASE_ANON_KEY`, `VITE_SUPABASE_ANON_KEY`): rotate any anon key that was published alongside the exposed repository content.
+- **VAPID push keys** (`VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY`): regenerate the pair with the artisan command in `.env.example`, store the new values in `.env`, and re-subscribe browsers (old subscriptions become invalid).
+- **Admin password** (`ADMIN_PASSWORD`): change the seeded super admin's password both in `.env` and in the application after the next `AdminSeeder` run.
+
+Rotating old values out of git history additionally requires rewriting that history (for example with `git filter-repo`) and force-pushing affected branches — an operator action performed outside this repository, after rotation makes the old values harmless.

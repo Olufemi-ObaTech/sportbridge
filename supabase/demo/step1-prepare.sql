@@ -20,11 +20,27 @@ alter table public.profiles add column if not exists updated_at          timesta
 alter table public.players drop constraint if exists players_availability_check;
 alter table public.players drop constraint if exists players_availability_allowed;
 alter table public.players add constraint players_availability_check
-  check (availability in ('available_now','available_jan_2026','available_jul_2026','under_contract'));
+  check (availability in (
+    'available_now',
+    'available_jan_2026','available_jul_2026',
+    'available_jan_2027','available_jul_2027',
+    'available_jan_2028','available_jul_2028',
+    'available_jan_2029','available_jul_2029',
+    'available_jan_2030','available_jul_2030',
+    'under_contract'
+  ));
 
 update public.players
 set availability = 'available_now'
-where availability not in ('available_now','available_jan_2026','available_jul_2026','under_contract')
+where availability not in (
+    'available_now',
+    'available_jan_2026','available_jul_2026',
+    'available_jan_2027','available_jul_2027',
+    'available_jan_2028','available_jul_2028',
+    'available_jan_2029','available_jul_2029',
+    'available_jan_2030','available_jul_2030',
+    'under_contract'
+  )
    or availability is null;
 
 -- Fix reports table

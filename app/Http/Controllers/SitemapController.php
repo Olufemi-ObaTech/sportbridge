@@ -17,6 +17,10 @@ use Illuminate\Support\Facades\Cache;
  * robots.txt). Cached briefly since this queries across three databases
  * and search engines re-crawl on their own schedule, not every request.
  */
+// Not currently routed (routes/web.php redirects /sitemap.xml to the Vercel
+// frontend), but kept valid and self-contained: it renders sitemap XML inline
+// without the deleted resources/views/sitemap.blade.php view, so it can be
+// re-activated by pointing the /sitemap.xml route at it.
 class SitemapController extends Controller
 {
     public function index(ResponseFactory $response)
@@ -66,7 +70,15 @@ class SitemapController extends Controller
                 $urls->push(['loc' => route('jobs.show', $job), 'priority' => '0.5']);
             }
 
-            return view('sitemap', ['urls' => $urls])->render();
+            $xml  = '<?xml version="1.0" encoding="UTF-8"?>' . PHP_EOL;
+            $xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . PHP_EOL;
+            foreach ($urls as $url) {
+                $xml .= '  <url><loc>' . htmlspecialchars($url['loc'], ENT_XML1) . '</loc>';
+                $xml .= '<priority>' . ($url['priority'] ?? '0.5') . '</priority></url>' . PHP_EOL;
+            }
+            $xml .= '</urlset>';
+
+            return $xml;
         });
 
         return $response->make($xml, 200, ['Content-Type' => 'application/xml']);

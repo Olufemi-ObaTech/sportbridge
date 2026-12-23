@@ -54,7 +54,7 @@ Paste each HTML block into:
         <tr><td style="padding:20px 40px;border-top:1px solid rgba(255,255,255,.08);text-align:center;">
           <p style="color:rgba(247,249,248,.35);font-size:12px;margin:0;">
             SportBridge · Nigeria's verified football network<br />
-            <a href="https://sportbridge-ng-com.netlify.app" style="color:rgba(245,179,1,.7);text-decoration:none;">sportbridge-ng-com.netlify.app</a>
+            <a href="https://sportbridge.online" style="color:rgba(245,179,1,.7);text-decoration:none;">sportbridge.online</a>
           </p>
           <p style="color:rgba(247,249,248,.25);font-size:11px;margin:8px 0 0;">
             SportBridge never charges players a registration fee. Never send money to arrange a trial.
@@ -110,7 +110,7 @@ Paste each HTML block into:
 
         <tr><td style="padding:20px 40px;border-top:1px solid rgba(255,255,255,.08);text-align:center;">
           <p style="color:rgba(247,249,248,.35);font-size:12px;margin:0;">
-            SportBridge · <a href="https://sportbridge-ng-com.netlify.app" style="color:rgba(245,179,1,.7);text-decoration:none;">sportbridge-ng-com.netlify.app</a>
+            SportBridge · <a href="https://sportbridge.online" style="color:rgba(245,179,1,.7);text-decoration:none;">sportbridge.online</a>
           </p>
         </td></tr>
 
@@ -158,7 +158,7 @@ Paste each HTML block into:
 
         <tr><td style="padding:20px 40px;border-top:1px solid rgba(255,255,255,.08);text-align:center;">
           <p style="color:rgba(247,249,248,.35);font-size:12px;margin:0;">
-            SportBridge · <a href="https://sportbridge-ng-com.netlify.app" style="color:rgba(245,179,1,.7);text-decoration:none;">sportbridge-ng-com.netlify.app</a>
+            SportBridge · <a href="https://sportbridge.online" style="color:rgba(245,179,1,.7);text-decoration:none;">sportbridge.online</a>
           </p>
         </td></tr>
 
@@ -173,7 +173,7 @@ Paste each HTML block into:
 
 ## How to apply these templates in Supabase
 
-1. Go to **[Supabase → Authentication → Emails](https://supabase.com/dashboard/project/pzfohowzaeunywaqukwe/auth/templates)**
+1. Go to **[Supabase → Authentication → Emails](https://supabase.com/dashboard/project/qnueqhlxmtkvecppygrk/auth/templates)**
 2. Click each template tab (Confirm signup, Reset password, Magic Link)
 3. Paste the HTML above into the **Message** field
 4. Update the **Subject** line

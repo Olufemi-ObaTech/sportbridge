@@ -1,0 +1,452 @@
+﻿3: create table if not exists public.profiles (
+11: create table if not exists public.clubs (
+18: create table if not exists public.players (
+31: create table if not exists public.jobs (
+39: create table if not exists public.applications (
+53: create or replace function public.handle_new_user()
+96: create or replace function public.prevent_profile_role_escalation()
+117: create or replace function public.current_user_is_admin()
+133: grant execute on function public.current_user_is_admin() to authenticated;
+135: drop trigger if exists prevent_profile_role_escalation on public.profiles;
+136: create trigger prevent_profile_role_escalation
+140: drop trigger if exists on_auth_user_created on auth.users;
+141: create trigger on_auth_user_created
+146: -- below). Drop them here so the later CREATE POLICY statements start clean,
+149: drop policy if exists "profiles are viewable by everyone" on public.profiles;
+150: drop policy if exists "profiles are viewable by owner" on public.profiles;
+151: drop policy if exists "profiles are viewable by admins" on public.profiles;
+152: drop policy if exists "profiles can be updated by owner" on public.profiles;
+153: drop policy if exists "profiles can be updated by admins" on public.profiles;
+154: drop policy if exists "profiles can be inserted by authenticated users" on public.profiles;
+155: drop policy if exists "clubs are viewable by everyone" on public.clubs;
+156: drop policy if exists "clubs are editable by authenticated users" on public.clubs;
+157: drop policy if exists "clubs can be created by owner" on public.clubs;
+158: drop policy if exists "clubs can be updated by owner" on public.clubs;
+159: drop policy if exists "clubs can be deleted by owner" on public.clubs;
+160: drop policy if exists "players are viewable by everyone" on public.players;
+161: drop policy if exists "players can be managed by authenticated users" on public.players;
+162: drop policy if exists "players can be created by profile owner" on public.players;
+163: drop policy if exists "players can be updated by profile owner" on public.players;
+164: drop policy if exists "players can be deleted by profile owner" on public.players;
+165: drop policy if exists "jobs are viewable by everyone" on public.jobs;
+166: drop policy if exists "jobs can be managed by authenticated users" on public.jobs;
+167: drop policy if exists "jobs can be created by club owner" on public.jobs;
+168: drop policy if exists "jobs can be updated by club owner" on public.jobs;
+169: drop policy if exists "jobs can be deleted by club owner" on public.jobs;
+170: drop policy if exists "applications are viewable by authenticated users" on public.applications;
+171: drop policy if exists "applications can be managed by authenticated users" on public.applications;
+172: drop policy if exists "applications are viewable by applicant or club owner" on public.applications;
+173: drop policy if exists "applications can be created by player owner" on public.applications;
+174: drop policy if exists "applications can be updated by club owner" on public.applications;
+179: grant usage on schema public to anon, authenticated;
+196: create or replace function public.protect_verification_fields()
+216: drop trigger if exists protect_profile_verification_fields on public.profiles;
+217: create trigger protect_profile_verification_fields
+238: create table if not exists public.academy_profiles (
+255: create table if not exists public.agent_profiles (
+275: create table if not exists public.coach_profiles (
+298: create table if not exists public.academy_player_verifications (
+313: create or replace function public.review_academy_player_verification(
+350: grant execute on function public.review_academy_player_verification(uuid, boolean, text) to authenticated;
+352: create table if not exists public.teams (
+386: create table if not exists public.player_private (
+396: create table if not exists public.coach_private (
+404: create table if not exists public.academy_verifications (
+419: create table if not exists public.agent_verifications (
+431: create table if not exists public.feed_posts (
+457: create table if not exists public.media_assets (
+529: create table if not exists public.post_comments (
+539: create table if not exists public.post_likes (
+588: create table if not exists public.watchlists (
+598: create table if not exists public.access_requests (
+612: create table if not exists public.conversations (
+623: create table if not exists public.messages (
+638: create table if not exists public.agent_ratings (
+650: create table if not exists public.agent_recommendations (
+677: create table if not exists public.agent_documents (
+689: create table if not exists public.reports (
+703: create table if not exists public.security_events (
+726: create table if not exists public.admin_logs (
+736: create table if not exists public.saved_searches (
+746: create table if not exists public.trials (
+760: create table if not exists public.try_outs (
+775: create table if not exists public.try_out_interests (
+784: create table if not exists public.push_subscriptions (
+796: create table if not exists public.notifications (
+817: create or replace function public.profile_is_active(p_user_id uuid)
+830: create or replace function public.current_user_is_verified()
+845: create or replace function public.current_user_can_host_training(p_duration_minutes integer)
+865: create or replace function public.current_user_owns_academy(p_academy_id uuid)
+878: create or replace function public.current_user_owns_player(p_player_id uuid)
+894: create or replace function public.current_user_owns_agent(p_agent_id uuid)
+907: create or replace function public.current_user_is_conversation_member(p_conversation_id uuid)
+921: create or replace function public.current_user_has_agent_interaction(p_agent_id uuid)
+956: grant execute on function public.profile_is_active(uuid) to anon, authenticated;
+957: grant execute on function public.current_user_is_verified() to authenticated;
+958: grant execute on function public.current_user_can_host_training(integer) to authenticated;
+959: grant execute on function public.current_user_owns_academy(uuid) to authenticated;
+960: grant execute on function public.current_user_owns_player(uuid) to authenticated;
+961: grant execute on function public.current_user_owns_agent(uuid) to authenticated;
+962: grant execute on function public.current_user_is_conversation_member(uuid) to authenticated;
+963: grant execute on function public.current_user_has_agent_interaction(uuid) to authenticated;
+965: create or replace function public.handle_new_user()
+1022: create or replace function public.sync_auth_user_email()
+1036: create or replace function public.prevent_profile_privilege_changes()
+1050: raise exception 'Only an existing administrator can grant administrator access.';
+1056: create or replace function public.prevent_unverified_flag_changes()
+1082: create or replace function public.prevent_non_admin_post_pinning()
+1097: drop trigger if exists on_auth_user_created on auth.users;
+1098: create trigger on_auth_user_created
+1102: drop trigger if exists on_auth_user_email_updated on auth.users;
+1103: create trigger on_auth_user_email_updated
+1107: drop trigger if exists prevent_profile_role_escalation on public.profiles;
+1108: drop trigger if exists prevent_profile_privilege_changes on public.profiles;
+1109: create trigger prevent_profile_privilege_changes
+1113: drop trigger if exists prevent_club_verification_changes on public.clubs;
+1114: create trigger prevent_club_verification_changes before insert or update on public.clubs
+1116: drop trigger if exists prevent_agent_verification_changes on public.agent_profiles;
+1117: create trigger prevent_agent_verification_changes before insert or update on public.agent_profiles
+1119: drop trigger if exists prevent_academy_verification_changes on public.academy_verifications;
+1120: create trigger prevent_academy_verification_changes before insert or update on public.academy_verifications
+1122: drop trigger if exists prevent_agent_verification_document_changes on public.agent_verifications;
+1123: create trigger prevent_agent_verification_document_changes before insert or update on public.agent_verifications
+1125: drop trigger if exists prevent_agent_document_verification_changes on public.agent_documents;
+1126: create trigger prevent_agent_document_verification_changes before insert or update on public.agent_documents
+1128: drop trigger if exists prevent_non_admin_post_pinning on public.feed_posts;
+1129: create trigger prevent_non_admin_post_pinning before insert or update on public.feed_posts
+1185: drop policy if exists "clubs are viewable by everyone" on public.clubs;
+1186: drop policy if exists "clubs are created by owner" on public.clubs;
+1187: drop policy if exists "clubs are updated by owner" on public.clubs;
+1188: drop policy if exists "clubs are deleted by owner" on public.clubs;
+1189: drop policy if exists "clubs public read" on public.clubs;
+1190: drop policy if exists "clubs authenticated read" on public.clubs;
+1191: drop policy if exists "clubs owner insert" on public.clubs;
+1192: drop policy if exists "clubs owner update" on public.clubs;
+1193: drop policy if exists "clubs owner delete" on public.clubs;
+1194: drop policy if exists "clubs admin manage" on public.clubs;
+1195: create policy "clubs public read" on public.clubs for select to anon
+1197: create policy "clubs authenticated read" on public.clubs for select to authenticated
+1199: create policy "clubs owner insert" on public.clubs for insert to authenticated
+1201: create policy "clubs owner update" on public.clubs for update to authenticated
+1203: create policy "clubs owner delete" on public.clubs for delete to authenticated
+1205: create policy "clubs admin manage" on public.clubs for all to authenticated
+1208: drop policy if exists "players are viewable by everyone" on public.players;
+1209: drop policy if exists "players can be created by profile owner" on public.players;
+1210: drop policy if exists "players can be updated by profile owner" on public.players;
+1211: drop policy if exists "players can be deleted by profile owner" on public.players;
+1212: drop policy if exists "players public read" on public.players;
+1213: drop policy if exists "players authenticated read" on public.players;
+1214: drop policy if exists "players owner insert" on public.players;
+1215: drop policy if exists "players owner update" on public.players;
+1216: drop policy if exists "players owner delete" on public.players;
+1217: drop policy if exists "players admin manage" on public.players;
+1218: create policy "players public read" on public.players for select to anon
+1223: create policy "players authenticated read" on public.players for select to authenticated
+1231: create policy "players owner insert" on public.players for insert to authenticated
+1243: create policy "players owner update" on public.players for update to authenticated
+1264: create policy "players owner delete" on public.players for delete to authenticated
+1266: create policy "players admin manage" on public.players for all to authenticated
+1270: drop policy if exists "academy player verification read" on public.academy_player_verifications;
+1271: create policy "academy player verification read" on public.academy_player_verifications
+1274: drop policy if exists "academy player verification insert" on public.academy_player_verifications;
+1275: create policy "academy player verification insert" on public.academy_player_verifications
+1287: drop policy if exists "academy player verification admin update" on public.academy_player_verifications;
+1288: create policy "academy player verification admin update" on public.academy_player_verifications
+1293: drop policy if exists "jobs are viewable by everyone" on public.jobs;
+1294: drop policy if exists "jobs can be created by club owner" on public.jobs;
+1295: drop policy if exists "jobs can be updated by club owner" on public.jobs;
+1296: drop policy if exists "jobs can be deleted by club owner" on public.jobs;
+1297: drop policy if exists "jobs public read" on public.jobs;
+1298: drop policy if exists "jobs authenticated read" on public.jobs;
+1299: drop policy if exists "jobs owner insert" on public.jobs;
+1300: drop policy if exists "jobs owner update" on public.jobs;
+1301: drop policy if exists "jobs owner delete" on public.jobs;
+1302: drop policy if exists "jobs admin manage" on public.jobs;
+1303: create policy "jobs public read" on public.jobs for select to anon
+1305: create policy "jobs authenticated read" on public.jobs for select to authenticated
+1310: create policy "jobs owner insert" on public.jobs for insert to authenticated
+1325: create policy "jobs owner update" on public.jobs for update to authenticated
+1343: create policy "jobs owner delete" on public.jobs for delete to authenticated
+1345: create policy "jobs admin manage" on public.jobs for all to authenticated
+1348: drop policy if exists "profiles are viewable by everyone" on public.profiles;
+1349: drop policy if exists "profiles are viewable by owner" on public.profiles;
+1350: drop policy if exists "profiles are viewable by admins" on public.profiles;
+1351: drop policy if exists "profiles can be updated by owner" on public.profiles;
+1352: drop policy if exists "profiles can be updated by admins" on public.profiles;
+1353: drop policy if exists "profiles owner read" on public.profiles;
+1354: drop policy if exists "profiles admin read" on public.profiles;
+1355: drop policy if exists "profiles owner update" on public.profiles;
+1356: drop policy if exists "profiles admin update" on public.profiles;
+1357: create policy "profiles owner read" on public.profiles for select to authenticated
+1359: create policy "profiles admin read" on public.profiles for select to authenticated
+1361: create policy "profiles owner update" on public.profiles for update to authenticated
+1363: create policy "profiles admin update" on public.profiles for update to authenticated
+1366: drop policy if exists "academy profile owner access" on public.academy_profiles;
+1367: create policy "academy profile owner access" on public.academy_profiles for all to authenticated
+1370: drop policy if exists "active academy profiles are discoverable" on public.academy_profiles;
+1371: create policy "active academy profiles are discoverable" on public.academy_profiles for select to authenticated
+1380: drop policy if exists "agent profiles public read" on public.agent_profiles;
+1381: drop policy if exists "agent profile authenticated read" on public.agent_profiles;
+1382: drop policy if exists "agent profile owner access" on public.agent_profiles;
+1383: drop policy if exists "agent profile owner write" on public.agent_profiles;
+1384: create policy "agent profiles public read" on public.agent_profiles for select to anon
+1386: create policy "agent profile authenticated read" on public.agent_profiles for select to authenticated
+1388: create policy "agent profile owner write" on public.agent_profiles for all to authenticated
+1391: drop policy if exists "coach profiles public read" on public.coach_profiles;
+1392: drop policy if exists "coach profiles authenticated read" on public.coach_profiles;
+1393: drop policy if exists "coach profile owner access" on public.coach_profiles;
+1394: drop policy if exists "coach profile owner write" on public.coach_profiles;
+1395: create policy "coach profiles public read" on public.coach_profiles for select to anon
+1397: create policy "coach profiles authenticated read" on public.coach_profiles for select to authenticated
+1399: create policy "coach profile owner write" on public.coach_profiles for all to authenticated
+1403: drop policy if exists "teams public read" on public.teams;
+1404: drop policy if exists "teams authenticated read" on public.teams;
+1405: drop policy if exists "teams owner manage" on public.teams;
+1406: create policy "teams public read" on public.teams for select to anon
+1412: create policy "teams authenticated read" on public.teams for select to authenticated
+1418: create policy "teams owner manage" on public.teams for all to authenticated
+1422: drop policy if exists "player private owner access" on public.player_private;
+1423: create policy "player private owner access" on public.player_private for all to authenticated
+1426: drop policy if exists "coach private owner access" on public.coach_private;
+1427: create policy "coach private owner access" on public.coach_private for all to authenticated
+1430: drop policy if exists "academy verifications admin owner access" on public.academy_verifications;
+1431: create policy "academy verifications admin owner access" on public.academy_verifications for all to authenticated
+1434: drop policy if exists "agent verifications admin owner access" on public.agent_verifications;
+1435: create policy "agent verifications admin owner access" on public.agent_verifications for all to authenticated
+1439: drop policy if exists "media assets visible read" on public.media_assets;
+1440: drop policy if exists "media assets authenticated read" on public.media_assets;
+1441: drop policy if exists "media assets owner write" on public.media_assets;
+1442: create policy "media assets visible read" on public.media_assets for select to anon
+1449: create policy "media assets authenticated read" on public.media_assets for select to authenticated
+1458: create policy "media assets owner write" on public.media_assets for all to authenticated
+1462: drop policy if exists "feed posts visible read" on public.feed_posts;
+1463: drop policy if exists "feed posts authenticated read" on public.feed_posts;
+1464: drop policy if exists "feed posts author insert" on public.feed_posts;
+1465: drop policy if exists "feed posts author update" on public.feed_posts;
+1466: drop policy if exists "feed posts author delete" on public.feed_posts;
+1467: create policy "feed posts visible read" on public.feed_posts for select to anon
+1469: create policy "feed posts authenticated read" on public.feed_posts for select to authenticated
+1472: create policy "feed posts author insert" on public.feed_posts for insert to authenticated
+1482: create policy "feed posts author update" on public.feed_posts for update to authenticated
+1492: create policy "feed posts author delete" on public.feed_posts for delete to authenticated
+1495: drop policy if exists "post comments visible read" on public.post_comments;
+1496: drop policy if exists "post comments authenticated read" on public.post_comments;
+1497: drop policy if exists "post comments author insert" on public.post_comments;
+1498: drop policy if exists "post comments author update" on public.post_comments;
+1499: drop policy if exists "post comments author delete" on public.post_comments;
+1500: create policy "post comments visible read" on public.post_comments for select to anon
+1502: create policy "post comments authenticated read" on public.post_comments for select to authenticated
+1505: create policy "post comments author insert" on public.post_comments for insert to authenticated
+1507: create policy "post comments author update" on public.post_comments for update to authenticated
+1510: create policy "post comments author delete" on public.post_comments for delete to authenticated
+1513: drop policy if exists "post likes visible read" on public.post_likes;
+1514: drop policy if exists "post likes authenticated read" on public.post_likes;
+1515: drop policy if exists "post likes owner insert" on public.post_likes;
+1516: drop policy if exists "post likes owner delete" on public.post_likes;
+1517: create policy "post likes visible read" on public.post_likes for select to anon
+1519: create policy "post likes authenticated read" on public.post_likes for select to authenticated
+1522: create policy "post likes owner insert" on public.post_likes for insert to authenticated
+1524: create policy "post likes owner delete" on public.post_likes for delete to authenticated
+1527: drop policy if exists "applications participant read" on public.applications;
+1528: drop policy if exists "applications owner insert" on public.applications;
+1529: drop policy if exists "applications club update" on public.applications;
+1530: create policy "applications participant read" on public.applications for select to authenticated
+1538: create policy "applications owner insert" on public.applications for insert to authenticated
+1545: create policy "applications club update" on public.applications for update to authenticated
+1549: drop policy if exists "watchlists owner access" on public.watchlists;
+1550: create policy "watchlists owner access" on public.watchlists for all to authenticated
+1554: drop policy if exists "access requests participant read" on public.access_requests;
+1555: drop policy if exists "access requests agent insert" on public.access_requests;
+1556: drop policy if exists "access requests recipient update" on public.access_requests;
+1557: create policy "access requests participant read" on public.access_requests for select to authenticated
+1559: create policy "access requests agent insert" on public.access_requests for insert to authenticated
+1562: create policy "access requests recipient update" on public.access_requests for update to authenticated
+1566: drop policy if exists "conversation participants access" on public.conversations;
+1567: create policy "conversation participants access" on public.conversations for all to authenticated
+1570: drop policy if exists "message participants read" on public.messages;
+1571: drop policy if exists "conversation participants send" on public.messages;
+1572: drop policy if exists "message recipient read state" on public.messages;
+1573: create policy "message participants read" on public.messages for select to authenticated
+1575: create policy "conversation participants send" on public.messages for insert to authenticated
+1577: create policy "message recipient read state" on public.messages for update to authenticated
+1581: drop policy if exists "agent ratings public read" on public.agent_ratings;
+1582: drop policy if exists "agent ratings verified interaction insert" on public.agent_ratings;
+1583: drop policy if exists "agent ratings owner update" on public.agent_ratings;
+1584: create policy "agent ratings public read" on public.agent_ratings for select to anon, authenticated using (true);
+1585: create policy "agent ratings verified interaction insert" on public.agent_ratings for insert to authenticated
+1587: create policy "agent ratings owner update" on public.agent_ratings for update to authenticated
+1591: drop policy if exists "recommendations participant access" on public.agent_recommendations;
+1592: create policy "recommendations participant access" on public.agent_recommendations for select to authenticated
+1599: drop policy if exists "recommendations owner insert" on public.agent_recommendations;
+1600: create policy "recommendations owner insert" on public.agent_recommendations for insert to authenticated
+1613: drop policy if exists "recommendations participants update" on public.agent_recommendations;
+1614: create policy "recommendations participants update" on public.agent_recommendations for update to authenticated
+1626: drop policy if exists "agent documents private access" on public.agent_documents;
+1627: create policy "agent documents private access" on public.agent_documents for all to authenticated
+1631: drop policy if exists "reports reporter insert" on public.reports;
+1632: drop policy if exists "reports reporter or admin read" on public.reports;
+1633: drop policy if exists "reports admin update" on public.reports;
+1634: create policy "reports reporter insert" on public.reports for insert to authenticated
+1636: create policy "reports reporter or admin read" on public.reports for select to authenticated
+1638: create policy "reports admin update" on public.reports for update to authenticated
+1641: drop policy if exists "security events client insert" on public.security_events;
+1642: drop policy if exists "security events admin read" on public.security_events;
+1643: drop policy if exists "security events admin update" on public.security_events;
+1644: create policy "security events client insert" on public.security_events
+1652: create policy "security events admin read" on public.security_events
+1655: create policy "security events admin update" on public.security_events
+1663: create or replace function public.enforce_security_event_rate_limit()
+1689: drop trigger if exists security_events_rate_limit on public.security_events;
+1690: create trigger security_events_rate_limit
+1694: drop policy if exists "admin logs admin read" on public.admin_logs;
+1695: drop policy if exists "admin logs admin insert" on public.admin_logs;
+1696: create policy "admin logs admin read" on public.admin_logs for select to authenticated using (public.current_user_is_admin());
+1697: create policy "admin logs admin insert" on public.admin_logs for insert to authenticated with check (admin_id = (select auth.uid()) and public.current_user_is_admin());
+1699: drop policy if exists "saved searches owner access" on public.saved_searches;
+1700: create policy "saved searches owner access" on public.saved_searches for all to authenticated
+1704: drop policy if exists "trials participants read" on public.trials;
+1705: drop policy if exists "trials organizer insert" on public.trials;
+1706: drop policy if exists "trials participant update" on public.trials;
+1707: create policy "trials participants read" on public.trials for select to authenticated
+1709: create policy "trials organizer insert" on public.trials for insert to authenticated
+1711: create policy "trials participant update" on public.trials for update to authenticated
+1715: drop policy if exists "try outs public read" on public.try_outs;
+1716: drop policy if exists "try outs authenticated read" on public.try_outs;
+1717: drop policy if exists "try outs owner manage" on public.try_outs;
+1718: create policy "try outs public read" on public.try_outs for select to anon
+1720: create policy "try outs authenticated read" on public.try_outs for select to authenticated
+1723: create policy "try outs owner manage" on public.try_outs for all to authenticated
+1726: drop policy if exists "try out interests participants read" on public.try_out_interests;
+1727: drop policy if exists "try out interests owner insert" on public.try_out_interests;
+1728: drop policy if exists "try out interests owner delete" on public.try_out_interests;
+1729: create policy "try out interests participants read" on public.try_out_interests for select to authenticated
+1731: create policy "try out interests owner insert" on public.try_out_interests for insert to authenticated
+1733: create policy "try out interests owner delete" on public.try_out_interests for delete to authenticated
+1736: drop policy if exists "push subscriptions owner access" on public.push_subscriptions;
+1737: create policy "push subscriptions owner access" on public.push_subscriptions for all to authenticated
+1740: grant usage on schema public to anon, authenticated;
+1743: grant select on public.profiles to authenticated;
+1744: grant update (full_name, username, avatar_path, phone, country, region, updated_at, role, status, verification_status) on public.profiles to authenticated;
+1746: grant select (
+1752: grant select (id, name, slug, sports, country, state, about, website, logo_path, cover_image_path, status, verified_badge, created_at) on public.clubs to anon;
+1754: grant select (
+1761: grant select, insert, update, delete on public.academy_profiles, public.agent_profiles, public.coach_profiles, public.teams, public.player_private, public.coach_private, public.academy_verifications, public.agent_verifications, public.media_assets, public.feed_posts, public.post_comments, public.post_likes, public.watchlists, public.access_requests, public.conversations, public.messages, public.agent_ratings, public.agent_recommendations, public.agent_documents, public.reports, public.admin_logs, public.saved_searches, public.trials, public.try_outs, public.try_out_interests, public.push_subscriptions, public.academy_player_verifications to authenticated;
+1763: grant insert (event_type, source, error_name, page_path, profile_id)
+1765: grant select on public.security_events to authenticated;
+1766: grant update (status, reviewed_by, reviewed_at)
+1768: grant select (id, user_id, club_id, sports, year_founded, leagues, languages, linkedin, created_at, updated_at) on public.academy_profiles to authenticated;
+1769: grant select (id, user_id, agency_name, sport, nationality, gender, experience_years, regions, about, achievements, photo_path, cover_image_path, linkedin, is_public, verified_badge, created_at, updated_at) on public.agent_profiles to anon, authenticated;
+1770: grant select (id, user_id, sport, full_name, badges, preferred_role, experience_years, current_club, nationality, gender, about, achievements, photo_path, cover_image_path, open_to_work, linkedin, is_public, created_at, updated_at) on public.coach_profiles to anon, authenticated;
+1771: grant select (id, academy_id, sport, name, season, age_group, coach_name, created_at) on public.teams to anon;
+1772: grant select (id, author_id, sport, content, media_urls, visibility, status, is_pinned, is_training, training_link, training_at, is_live, live_link, live_at, likes_count, comments_count, created_at) on public.feed_posts to anon;
+1773: grant select (id, feed_post_id, user_id, body, created_at) on public.post_comments to anon;
+1774: grant select (id, feed_post_id, user_id, created_at) on public.post_likes to anon;
+1775: grant select (id, posted_by_user_id, sport, gender, title, description, location, scheduled_date, age_group, status, created_at) on public.try_outs to anon;
+1777: grant select (id, player_id, feed_post_id, asset_type, storage_bucket, storage_path, external_url, youtube_embed_id, video_kind, file_hash, title, thumbnail_path, duration_seconds, is_featured, visibility, sort_order, created_at) on public.media_assets to anon;
+1778: grant select on public.media_assets to authenticated;
+1780: insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+1790: drop policy if exists "sportbridge public media read" on storage.objects;
+1791: drop policy if exists "sportbridge public media owner insert" on storage.objects;
+1792: drop policy if exists "sportbridge public media owner update" on storage.objects;
+1793: drop policy if exists "sportbridge public media owner delete" on storage.objects;
+1794: drop policy if exists "sportbridge private docs owner select" on storage.objects;
+1795: drop policy if exists "sportbridge private docs owner insert" on storage.objects;
+1796: drop policy if exists "sportbridge private docs owner update" on storage.objects;
+1797: drop policy if exists "sportbridge private docs owner delete" on storage.objects;
+1798: drop policy if exists "sportbridge private media owner select" on storage.objects;
+1799: drop policy if exists "sportbridge private media owner insert" on storage.objects;
+1800: drop policy if exists "sportbridge private media owner update" on storage.objects;
+1801: drop policy if exists "sportbridge private media owner delete" on storage.objects;
+1802: create policy "sportbridge public media read" on storage.objects for select to anon, authenticated
+1804: create policy "sportbridge public media owner insert" on storage.objects for insert to authenticated
+1806: create policy "sportbridge public media owner update" on storage.objects for update to authenticated
+1809: create policy "sportbridge public media owner delete" on storage.objects for delete to authenticated
+1811: create policy "sportbridge private docs owner select" on storage.objects for select to authenticated
+1813: create policy "sportbridge private docs owner insert" on storage.objects for insert to authenticated
+1815: create policy "sportbridge private docs owner update" on storage.objects for update to authenticated
+1818: create policy "sportbridge private docs owner delete" on storage.objects for delete to authenticated
+1820: create policy "sportbridge private media owner select" on storage.objects for select to authenticated
+1822: create policy "sportbridge private media owner insert" on storage.objects for insert to authenticated
+1824: create policy "sportbridge private media owner update" on storage.objects for update to authenticated
+1827: create policy "sportbridge private media owner delete" on storage.objects for delete to authenticated
+1831: drop policy if exists "notifications owner read" on public.notifications;
+1832: drop policy if exists "notifications owner read state" on public.notifications;
+1833: create policy "notifications owner read" on public.notifications for select to authenticated
+1835: create policy "notifications owner read state" on public.notifications for update to authenticated
+1845: grant select on public.notifications to authenticated;
+1847: grant update (read_at) on public.notifications to authenticated;
+1849: grant update (is_read, read_at) on public.messages to authenticated;
+1854: grant select (id, agency_name, sport, nationality, gender, experience_years, regions, about, achievements, photo_path, cover_image_path, linkedin, is_public, verified_badge, created_at, updated_at) on public.agent_profiles to anon;
+1855: grant select (id, sport, full_name, badges, preferred_role, experience_years, current_club, nationality, gender, about, achievements, photo_path, cover_image_path, open_to_work, linkedin, is_public, created_at, updated_at) on public.coach_profiles to anon;
+1856: grant select (id, agent_profile_id, sport, score, comment, created_at, updated_at) on public.agent_ratings to anon;
+1858: drop policy if exists "notifications are visible by everyone" on public.notifications;
+1859: drop policy if exists "notifications can be updated by everyone" on public.notifications;
+1938: create table if not exists public.opportunities (
+1968: create or replace function public.flag_opportunity_for_review()
+1994: drop trigger if exists flag_opportunity_for_review on public.opportunities;
+1995: create trigger flag_opportunity_for_review
+2000: drop policy if exists "opportunities public read" on public.opportunities;
+2001: create policy "opportunities public read" on public.opportunities
+2006: drop policy if exists "opportunities owner read" on public.opportunities;
+2007: create policy "opportunities owner read" on public.opportunities
+2012: drop policy if exists "opportunities authenticated insert" on public.opportunities;
+2013: create policy "opportunities authenticated insert" on public.opportunities
+2025: drop policy if exists "opportunities owner update" on public.opportunities;
+2026: create policy "opportunities owner update" on public.opportunities
+2044: create table if not exists public.uploads (
+2069: drop policy if exists "uploads owner access" on public.uploads;
+2070: create policy "uploads owner access" on public.uploads
+2075: drop policy if exists "uploads hash lookup" on public.uploads;
+2077: create or replace function public.upload_hash_exists_for_other_user(p_file_hash text)
+2102: create or replace function public.register_upload_record(
+2152: grant execute on function public.upload_hash_exists_for_other_user(text) to authenticated;
+2153: grant execute on function public.register_upload_record(text, text, text) to authenticated;
+2164: create or replace function public.set_updated_at()
+2175: drop trigger if exists opportunities_updated_at on public.opportunities;
+2176: create trigger opportunities_updated_at
+2183: grant select             on public.opportunities to anon;
+2184: grant select, insert, update on public.opportunities to authenticated;
+2185: grant select on public.uploads to authenticated;
+2213: grant insert (
+2219: grant update (
+2224: grant update (views_count) on public.players to authenticated;
+2226: -- Now views_count exists — regrant players to anon with all Sprint 2 columns
+2228: grant select (
+2235: grant select (
+2250: create table if not exists public.player_history (
+2267: drop policy if exists "player history public read" on public.player_history;
+2268: create policy "player history public read" on public.player_history
+2275: drop policy if exists "player history owner write" on public.player_history;
+2276: create policy "player history owner write" on public.player_history
+2283: create table if not exists public.verification_requests (
+2322: create or replace function public.review_verification_request(
+2414: grant execute on function public.review_verification_request(uuid, boolean, text) to authenticated;
+2433: drop policy if exists "verif owner read" on public.verification_requests;
+2434: create policy "verif owner read" on public.verification_requests
+2438: drop policy if exists "verif owner insert" on public.verification_requests;
+2439: create policy "verif owner insert" on public.verification_requests
+2449: drop policy if exists "verif admin update" on public.verification_requests;
+2450: create policy "verif admin update" on public.verification_requests
+2456: create table if not exists public.contact_unlocks (
+2466: drop policy if exists "contact unlock owner" on public.contact_unlocks;
+2467: create policy "contact unlock owner" on public.contact_unlocks
+2470: drop policy if exists "contact unlock verified insert" on public.contact_unlocks;
+2471: create policy "contact unlock verified insert" on public.contact_unlocks
+2496: grant select on public.player_history to anon;
+2497: grant select, insert, update, delete on public.player_history to authenticated;
+2498: grant select, insert on public.verification_requests to authenticated;
+2499: grant update on public.verification_requests to authenticated;
+2500: grant select, insert on public.contact_unlocks to authenticated;
+2505: drop view if exists public.public_profile_badges cascade;
+2506: create view public.public_profile_badges
+2514: grant select on public.public_profile_badges to anon, authenticated;
+2518: create or replace function public.public_profile_badges(player_row public.players)
+2530: create or replace function public.public_profile_badges(job_row public.jobs)
+2542: create or replace function public.public_profile_badges(post_row public.feed_posts)
+2554: create or replace function public.public_profile_badges(opportunity_row public.opportunities)
+2570: grant execute on function public.public_profile_badges(public.players) to anon, authenticated;
+2571: grant execute on function public.public_profile_badges(public.jobs) to anon, authenticated;
+2572: grant execute on function public.public_profile_badges(public.feed_posts) to anon, authenticated;
+2573: grant execute on function public.public_profile_badges(public.opportunities) to anon, authenticated;
+2598: create or replace function public.review_user_report(
+2665: grant execute on function public.review_user_report(uuid, text, text) to authenticated;

@@ -700,6 +700,29 @@ create table if not exists public.reports (
   check (reporter_id <> reported_user_id)
 );
 
+create table if not exists public.security_events (
+  id uuid primary key default gen_random_uuid(),
+  profile_id uuid default auth.uid() references public.profiles(id) on delete set null,
+  event_type text not null check (event_type in ('frontend_error', 'security_error')),
+  source text not null check (source in ('react_error_boundary', 'window_error', 'unhandled_rejection', 'security_policy_violation')),
+  error_name text not null check (error_name ~ '^[A-Za-z0-9_.-]{1,80}$'),
+  page_path text not null check (
+    char_length(page_path) between 1 and 200
+    and left(page_path, 1) = '/'
+    and position('?' in page_path) = 0
+    and position('#' in page_path) = 0
+  ),
+  status text not null default 'open' check (status in ('open', 'acknowledged', 'resolved')),
+  reviewed_by uuid references public.profiles(id) on delete set null,
+  reviewed_at timestamptz,
+  created_at timestamptz not null default now(),
+  check ((status = 'open' and reviewed_by is null and reviewed_at is null)
+    or (status <> 'open' and reviewed_at is not null))
+);
+
+create index if not exists security_events_queue_idx
+  on public.security_events (status, created_at desc);
+
 create table if not exists public.admin_logs (
   id uuid primary key default gen_random_uuid(),
   admin_id uuid not null references public.profiles(id) on delete restrict,
@@ -1151,6 +1174,7 @@ alter table public.agent_ratings enable row level security;
 alter table public.agent_recommendations enable row level security;
 alter table public.agent_documents enable row level security;
 alter table public.reports enable row level security;
+alter table public.security_events enable row level security;
 alter table public.admin_logs enable row level security;
 alter table public.saved_searches enable row level security;
 alter table public.trials enable row level security;
@@ -1377,8 +1401,15 @@ create policy "coach profile owner write" on public.coach_profiles for all to au
   with check (user_id = (select auth.uid()) or public.current_user_is_admin());
 
 drop policy if exists "teams public read" on public.teams;
+drop policy if exists "teams authenticated read" on public.teams;
 drop policy if exists "teams owner manage" on public.teams;
-create policy "teams public read" on public.teams for select to anon, authenticated
+create policy "teams public read" on public.teams for select to anon
+  using (exists (
+    select 1 from public.academy_profiles as academy
+    join public.clubs as club on club.id = academy.club_id
+    where academy.id = academy_id and club.status = 'active' and public.profile_is_active(academy.user_id)
+  ));
+create policy "teams authenticated read" on public.teams for select to authenticated
   using (exists (
     select 1 from public.academy_profiles as academy
     join public.clubs as club on club.id = academy.club_id
@@ -1406,8 +1437,16 @@ create policy "agent verifications admin owner access" on public.agent_verificat
   with check (public.current_user_owns_agent(agent_id) or public.current_user_is_admin());
 
 drop policy if exists "media assets visible read" on public.media_assets;
+drop policy if exists "media assets authenticated read" on public.media_assets;
 drop policy if exists "media assets owner write" on public.media_assets;
-create policy "media assets visible read" on public.media_assets for select to anon, authenticated
+create policy "media assets visible read" on public.media_assets for select to anon
+  using (
+    (visibility = 'public' and asset_type <> 'document' and (
+      (player_id is not null and exists (select 1 from public.players where players.id = player_id and players.is_public and players.status = 'active'))
+      or (feed_post_id is not null and exists (select 1 from public.feed_posts where feed_posts.id = feed_post_id and feed_posts.visibility = 'public' and feed_posts.status = 'published'))
+    ))
+  );
+create policy "media assets authenticated read" on public.media_assets for select to authenticated
   using (
     (visibility = 'public' and asset_type <> 'document' and (
       (player_id is not null and exists (select 1 from public.players where players.id = player_id and players.is_public and players.status = 'active'))
@@ -1421,10 +1460,13 @@ create policy "media assets owner write" on public.media_assets for all to authe
   with check (owner_id = (select auth.uid()) or public.current_user_is_admin());
 
 drop policy if exists "feed posts visible read" on public.feed_posts;
+drop policy if exists "feed posts authenticated read" on public.feed_posts;
 drop policy if exists "feed posts author insert" on public.feed_posts;
 drop policy if exists "feed posts author update" on public.feed_posts;
 drop policy if exists "feed posts author delete" on public.feed_posts;
-create policy "feed posts visible read" on public.feed_posts for select to anon, authenticated
+create policy "feed posts visible read" on public.feed_posts for select to anon
+  using (visibility = 'public' and status = 'published' and public.profile_is_active(author_id));
+create policy "feed posts authenticated read" on public.feed_posts for select to authenticated
   using ((visibility = 'public' and status = 'published' and public.profile_is_active(author_id))
     or author_id = (select auth.uid()) or public.current_user_is_admin());
 create policy "feed posts author insert" on public.feed_posts for insert to authenticated
@@ -1451,11 +1493,14 @@ create policy "feed posts author delete" on public.feed_posts for delete to auth
   using (author_id = (select auth.uid()) or public.current_user_is_admin());
 
 drop policy if exists "post comments visible read" on public.post_comments;
+drop policy if exists "post comments authenticated read" on public.post_comments;
 drop policy if exists "post comments author insert" on public.post_comments;
 drop policy if exists "post comments author update" on public.post_comments;
 drop policy if exists "post comments author delete" on public.post_comments;
-create policy "post comments visible read" on public.post_comments for select to anon, authenticated
-  using (deleted_at is null and exists (select 1 from public.feed_posts where feed_posts.id = feed_post_id and feed_posts.visibility = 'public' and feed_posts.status = 'published')
+create policy "post comments visible read" on public.post_comments for select to anon
+  using (deleted_at is null and exists (select 1 from public.feed_posts where feed_posts.id = feed_post_id and feed_posts.visibility = 'public' and feed_posts.status = 'published'));
+create policy "post comments authenticated read" on public.post_comments for select to authenticated
+  using ((deleted_at is null and exists (select 1 from public.feed_posts where feed_posts.id = feed_post_id and feed_posts.visibility = 'public' and feed_posts.status = 'published'))
     or user_id = (select auth.uid()) or public.current_user_is_admin());
 create policy "post comments author insert" on public.post_comments for insert to authenticated
   with check (user_id = (select auth.uid()) and exists (select 1 from public.feed_posts where feed_posts.id = feed_post_id and feed_posts.visibility = 'public' and feed_posts.status = 'published'));
@@ -1466,9 +1511,12 @@ create policy "post comments author delete" on public.post_comments for delete t
   using (user_id = (select auth.uid()) or public.current_user_is_admin());
 
 drop policy if exists "post likes visible read" on public.post_likes;
+drop policy if exists "post likes authenticated read" on public.post_likes;
 drop policy if exists "post likes owner insert" on public.post_likes;
 drop policy if exists "post likes owner delete" on public.post_likes;
-create policy "post likes visible read" on public.post_likes for select to anon, authenticated
+create policy "post likes visible read" on public.post_likes for select to anon
+  using (exists (select 1 from public.feed_posts where feed_posts.id = feed_post_id and feed_posts.visibility = 'public' and feed_posts.status = 'published'));
+create policy "post likes authenticated read" on public.post_likes for select to authenticated
   using (exists (select 1 from public.feed_posts where feed_posts.id = feed_post_id and feed_posts.visibility = 'public' and feed_posts.status = 'published')
     or user_id = (select auth.uid()) or public.current_user_is_admin());
 create policy "post likes owner insert" on public.post_likes for insert to authenticated
@@ -1590,6 +1638,59 @@ create policy "reports reporter or admin read" on public.reports for select to a
 create policy "reports admin update" on public.reports for update to authenticated
   using (public.current_user_is_admin()) with check (public.current_user_is_admin());
 
+drop policy if exists "security events client insert" on public.security_events;
+drop policy if exists "security events admin read" on public.security_events;
+drop policy if exists "security events admin update" on public.security_events;
+create policy "security events client insert" on public.security_events
+  for insert to authenticated
+  with check (
+    status = 'open'
+    and reviewed_by is null
+    and reviewed_at is null
+    and profile_id = (select auth.uid())
+  );
+create policy "security events admin read" on public.security_events
+  for select to authenticated
+  using (public.current_user_is_admin());
+create policy "security events admin update" on public.security_events
+  for update to authenticated
+  using (public.current_user_is_admin())
+  with check (
+    public.current_user_is_admin()
+    and (status = 'open' or (reviewed_by = (select auth.uid()) and reviewed_at is not null))
+  );
+
+create or replace function public.enforce_security_event_rate_limit()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.profile_id is distinct from (select auth.uid()) then
+    raise exception 'Security events must be associated with the signed-in user.';
+  end if;
+
+  if (
+    select count(*)
+    from public.security_events
+    where profile_id = new.profile_id
+      and created_at > now() - interval '10 minutes'
+  ) >= 20 then
+    raise exception 'Security event reporting rate limit exceeded.';
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.enforce_security_event_rate_limit() from public, anon, authenticated;
+
+drop trigger if exists security_events_rate_limit on public.security_events;
+create trigger security_events_rate_limit
+  before insert on public.security_events
+  for each row execute function public.enforce_security_event_rate_limit();
+
 drop policy if exists "admin logs admin read" on public.admin_logs;
 drop policy if exists "admin logs admin insert" on public.admin_logs;
 create policy "admin logs admin read" on public.admin_logs for select to authenticated using (public.current_user_is_admin());
@@ -1612,9 +1713,13 @@ create policy "trials participant update" on public.trials for update to authent
   with check (organizer_user_id = (select auth.uid()) or public.current_user_owns_player(player_id) or public.current_user_is_admin());
 
 drop policy if exists "try outs public read" on public.try_outs;
+drop policy if exists "try outs authenticated read" on public.try_outs;
 drop policy if exists "try outs owner manage" on public.try_outs;
-create policy "try outs public read" on public.try_outs for select to anon, authenticated
-  using ((status = 'open' and public.profile_is_active(posted_by_user_id)) or posted_by_user_id = (select auth.uid()) or public.current_user_is_admin());
+create policy "try outs public read" on public.try_outs for select to anon
+  using (status = 'open' and public.profile_is_active(posted_by_user_id));
+create policy "try outs authenticated read" on public.try_outs for select to authenticated
+  using ((status = 'open' and public.profile_is_active(posted_by_user_id))
+    or posted_by_user_id = (select auth.uid()) or public.current_user_is_admin());
 create policy "try outs owner manage" on public.try_outs for all to authenticated
   using (posted_by_user_id = (select auth.uid()) or public.current_user_is_admin())
   with check (posted_by_user_id = (select auth.uid()) or public.current_user_is_admin());
@@ -1654,6 +1759,12 @@ grant select (
   license_required, facility_pictures, is_verified, sport, status, created_at
 ) on public.jobs to anon;
 grant select, insert, update, delete on public.academy_profiles, public.agent_profiles, public.coach_profiles, public.teams, public.player_private, public.coach_private, public.academy_verifications, public.agent_verifications, public.media_assets, public.feed_posts, public.post_comments, public.post_likes, public.watchlists, public.access_requests, public.conversations, public.messages, public.agent_ratings, public.agent_recommendations, public.agent_documents, public.reports, public.admin_logs, public.saved_searches, public.trials, public.try_outs, public.try_out_interests, public.push_subscriptions, public.academy_player_verifications to authenticated;
+revoke all on public.security_events from anon, authenticated;
+grant insert (event_type, source, error_name, page_path, profile_id)
+  on public.security_events to authenticated;
+grant select on public.security_events to authenticated;
+grant update (status, reviewed_by, reviewed_at)
+  on public.security_events to authenticated;
 grant select (id, user_id, club_id, sports, year_founded, leagues, languages, linkedin, created_at, updated_at) on public.academy_profiles to authenticated;
 grant select (id, user_id, agency_name, sport, nationality, gender, experience_years, regions, about, achievements, photo_path, cover_image_path, linkedin, is_public, verified_badge, created_at, updated_at) on public.agent_profiles to anon, authenticated;
 grant select (id, user_id, sport, full_name, badges, preferred_role, experience_years, current_club, nationality, gender, about, achievements, photo_path, cover_image_path, open_to_work, linkedin, is_public, created_at, updated_at) on public.coach_profiles to anon, authenticated;
@@ -2087,7 +2198,15 @@ revoke insert, update, delete on public.uploads from authenticated;
 -- ─── 1. Extended player columns ───────────────────────────────────────────────
 alter table public.players
   add column if not exists availability text not null default 'available_now'
-    check (availability in ('available_now','available_jan_2026','available_jul_2026','under_contract')),
+    check (availability in (
+      'available_now',
+      'available_jan_2026','available_jul_2026',
+      'available_jan_2027','available_jul_2027',
+      'available_jan_2028','available_jul_2028',
+      'available_jan_2029','available_jul_2029',
+      'available_jan_2030','available_jul_2030',
+      'under_contract'
+    )),
   add column if not exists preferred_foot text
     check (preferred_foot in ('left','right','both')),
   add column if not exists stats jsonb not null default '{}'::jsonb,

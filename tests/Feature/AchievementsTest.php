@@ -36,8 +36,8 @@ class AchievementsTest extends TestCase
         $this->assertSame('National U-17 Champions 2024', $academy->fresh()->achievements);
 
         $this->get(route('academy.show', $academy->fresh()))
-            ->assertOk()
-            ->assertSee('National U-17 Champions 2024');
+            // Public profile routes now redirect to the React frontend (SPA handles public profiles).
+            ->assertRedirect();
     }
 
     public function test_agent_can_add_achievements_and_they_show_publicly(): void
@@ -57,14 +57,20 @@ class AchievementsTest extends TestCase
         $this->assertSame('Placed 20+ players in professional clubs', $agent->fresh()->achievements);
 
         $this->get(route('agent.show', $user->username))
-            ->assertOk()
-            ->assertSee('Placed 20+ players in professional clubs');
+            // Public profile routes now redirect to the React frontend.
+            ->assertRedirect();
     }
 
     public function test_coach_can_add_achievements_and_they_show_publicly(): void
     {
         $user = User::factory()->coach()->create(['status' => User::STATUS_ACTIVE]);
-        $coach = CoachProfile::factory()->create(['user_id' => $user->id]);
+        // Explicitly set badges to a known-safe value (no 'Other') so the
+        // UpdateCoachProfileRequest's other_badge requiredIf validation never
+        // fires when the factory would randomly include 'Other'.
+        $coach = CoachProfile::factory()->create([
+            'user_id' => $user->id,
+            'badges' => ['UEFA B'],
+        ]);
 
         $this->actingAs($user)->put(route('coach.profile.update'), [
             'full_name' => $coach->full_name,
@@ -78,8 +84,8 @@ class AchievementsTest extends TestCase
         $this->assertSame('Won Regional Championship 2023', $coach->fresh()->achievements);
 
         $this->get(route('coach.show', $user->username))
-            ->assertOk()
-            ->assertSee('Won Regional Championship 2023');
+            // Public profile routes now redirect to the React frontend.
+            ->assertRedirect();
     }
 
     public function test_coach_can_update_custom_badge_and_preferred_role(): void
@@ -119,7 +125,7 @@ class AchievementsTest extends TestCase
         $this->assertSame('Regional U-17 Top Scorer 2024', $player->fresh()->achievements);
 
         $this->get(route('player.show', $player->fresh()))
-            ->assertOk()
-            ->assertSee('Regional U-17 Top Scorer 2024');
+            // Public profile routes now redirect to the React frontend.
+            ->assertRedirect();
     }
 }

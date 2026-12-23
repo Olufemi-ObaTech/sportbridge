@@ -13,7 +13,7 @@ function timeAgo(iso) {
   return new Date(iso).toLocaleDateString('en-GB',{day:'numeric',month:'short'})
 }
 
-export default function PlayerRosterPage({ supabase, user, profile }) {
+export default function PlayerRosterPage({ supabase, user }) {
   const [rosters,      setRosters]      = useState([])
   const [activeRoster, setActiveRoster] = useState(null)
   const [members,      setMembers]      = useState([])

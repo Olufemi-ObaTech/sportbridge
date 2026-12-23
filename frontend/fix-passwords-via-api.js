@@ -41,7 +41,7 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY, {
 })
 
 const ACCOUNTS = [
-  { email: 'sportbridge.com.ng@gmail.com',          password: 'SportBridge2026!' },
+  { email: 'sportbridge.online@gmail.com',          password: '[your-password]' },
   { email: 'admin@lagosunitedfc.ng',                password: 'Demo@1234!' },
   { email: 'info@ekosportsacademy.ng',              password: 'Demo@1234!' },
   { email: 'scouting@premierfootballagency.ng',     password: 'Demo@1234!' },

@@ -48,7 +48,11 @@ class NotificationPresenter
             ],
             'access_request_received' => [
                 'message' => __('An agent requested access to one of your players.'),
-                'url' => route('academy.access-requests.index'),
+                // Inbox works for both recipient types: an academy reviews the
+                // request from its access-requests queue, but a free-agent
+                // player (no academy attached) receives the request as an
+                // inbox conversation - the academy-only route would 403 there.
+                'url' => route('inbox.index'),
                 'icon' => 'bi-shield-lock-fill text-primary',
             ],
             'access_request_responded' => [

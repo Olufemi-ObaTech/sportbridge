@@ -76,7 +76,7 @@ function NotifToast({ notif, onDismiss }) {
 export default function NotificationPopup({ supabase, user, isAdmin }) {
   const [toasts, setToasts] = useState([])
   const channelRef = useRef(null)
-  let counter = useRef(0)
+  const counter = useRef(0)
 
   const addToast = (title, body, icon, colour) => {
     const id = ++counter.current

@@ -13,18 +13,35 @@ class AdminSeeder extends Seeder
         $admin = config('app.admin');
         $email = $admin['email'];
 
-        User::updateOrCreate(
-            ['email' => $email],
-            [
-                'name' => $admin['name'],
-                'username' => 'admin-'.Str::random(6),
-                'password' => $admin['password'],
-                'role' => User::ROLE_SUPER_ADMIN,
-                'status' => User::STATUS_ACTIVE,
-                'email_verified_at' => now(),
-            ]
-        );
+        // Look up by email first; fall back to the super_admin role so a
+        // direct-DB email change doesn't cause a duplicate-username insert.
+        $existing = User::where('email', $email)->first()
+            ?? User::where('role', User::ROLE_SUPER_ADMIN)->first();
 
-        $this->command->info("Super admin ready: {$email}");
+        if ($existing) {
+            $existing->update([
+                'name'               => $admin['name'],
+                'email'              => $email,
+                'username'           => Str::slug($admin['name']),
+                'password'           => $admin['password'],
+                'role'               => User::ROLE_SUPER_ADMIN,
+                'status'             => User::STATUS_ACTIVE,
+                'email_verified_at'  => now(),
+            ]);
+        } else {
+            User::create([
+                'name'               => $admin['name'],
+                'email'              => $email,
+                'username'           => Str::slug($admin['name']),
+                'password'           => $admin['password'],
+                'role'               => User::ROLE_SUPER_ADMIN,
+                'status'             => User::STATUS_ACTIVE,
+                'email_verified_at'  => now(),
+            ]);
+        }
+
+        if ($this->command) {
+            $this->command->info("Super admin ready: {$email}");
+        }
     }
 }

@@ -3,6 +3,10 @@ import { createRoot } from 'react-dom/client'
 import 'bootstrap/dist/js/bootstrap.bundle.min.js'
 import './index.css'
 import App from './App.jsx'
+import { installSecurityBridge, reportSecurityEvent } from './lib/securityBridge.js'
+import { supabase } from './lib/supabase.js'
+
+installSecurityBridge(supabase)
 
 // ─── Global Error Boundary — catches render crashes and shows a message ────────
 class ErrorBoundary extends Component {
@@ -12,6 +16,9 @@ class ErrorBoundary extends Component {
   }
   static getDerivedStateFromError(error) {
     return { hasError: true, error }
+  }
+  componentDidCatch(error) {
+    reportSecurityEvent(supabase, 'frontend_error', error, 'react_error_boundary')
   }
   render() {
     if (this.state.hasError) {
@@ -35,7 +42,7 @@ class ErrorBoundary extends Component {
             >
               Refresh page
             </button>
-            {this.state.error && (
+            {import.meta.env.DEV && this.state.error && (
               <details style={{ marginTop: 24, textAlign: 'left' }}>
                 <summary style={{ cursor: 'pointer', color: '#dc3545', fontSize: 13 }}>
                   Error details

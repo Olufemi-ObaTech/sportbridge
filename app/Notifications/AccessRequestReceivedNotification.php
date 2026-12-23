@@ -25,7 +25,7 @@ class AccessRequestReceivedNotification extends Notification
         return (new MailMessage)
             ->subject('New scouting access request')
             ->line("{$agent->agency_name} has requested access to {$player->full_name}'s full profile.")
-            ->action('Review request', route('academy.access-requests.index'));
+            ->action('Review request', route('inbox.index'));
     }
 
     public function toArray(object $notifiable): array

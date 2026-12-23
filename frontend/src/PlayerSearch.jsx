@@ -241,8 +241,16 @@ export default function PlayerSearch({ supabase, onPlayerClick }) {
         <FilterSelect id="f-avail" label="Availability" value={filters.availability} onChange={upd('availability')}
           options={[
             { value:'available_now',      label:'Available Now'     },
+            { value:'available_jan_2026', label:'Available Jan 2026'},
+            { value:'available_jul_2026', label:'Available Jul 2026'},
             { value:'available_jan_2027', label:'Available Jan 2027'},
             { value:'available_jul_2027', label:'Available Jul 2027'},
+            { value:'available_jan_2028', label:'Available Jan 2028'},
+            { value:'available_jul_2028', label:'Available Jul 2028'},
+            { value:'available_jan_2029', label:'Available Jan 2029'},
+            { value:'available_jul_2029', label:'Available Jul 2029'},
+            { value:'available_jan_2030', label:'Available Jan 2030'},
+            { value:'available_jul_2030', label:'Available Jul 2030'},
             { value:'under_contract',     label:'Under Contract'    },
           ]} placeholder="Any" />
       </div>
@@ -415,8 +423,16 @@ export default function PlayerSearch({ supabase, onPlayerClick }) {
             const foot     = p.preferred_foot || p.foot
             const avail    = {
               available_now:      { cls: 'text-bg-success', label: 'Available' },
+              available_jan_2026: { cls: 'text-bg-warning', label: 'Jan 2026' },
+              available_jul_2026: { cls: 'text-bg-warning', label: 'Jul 2026' },
               available_jan_2027: { cls: 'text-bg-warning', label: 'Jan 2027' },
               available_jul_2027: { cls: 'text-bg-warning', label: 'Jul 2027' },
+              available_jan_2028: { cls: 'text-bg-warning', label: 'Jan 2028' },
+              available_jul_2028: { cls: 'text-bg-warning', label: 'Jul 2028' },
+              available_jan_2029: { cls: 'text-bg-warning', label: 'Jan 2029' },
+              available_jul_2029: { cls: 'text-bg-warning', label: 'Jul 2029' },
+              available_jan_2030: { cls: 'text-bg-warning', label: 'Jan 2030' },
+              available_jul_2030: { cls: 'text-bg-warning', label: 'Jul 2030' },
               under_contract:     { cls: 'text-bg-danger',  label: 'Contracted' },
             }[p.availability] ?? { cls: 'text-bg-secondary', label: p.availability }
 
@@ -435,7 +451,11 @@ export default function PlayerSearch({ supabase, onPlayerClick }) {
                     {/* Avatar */}
                     <div className="flex-shrink-0">
                       {p.primary_photo_path
-                        ? <img src={p.primary_photo_path} alt="" className="rounded-circle"
+                        ? <img src={
+                            p.primary_photo_path.startsWith('http')
+                              ? p.primary_photo_path
+                              : (supabase?.storage.from('public-media').getPublicUrl(p.primary_photo_path).data?.publicUrl || p.primary_photo_path)
+                          } alt="" className="rounded-circle"
                             style={{ width: 52, height: 52, objectFit: 'cover' }} loading="lazy" />
                         : (
                           <div className="rounded-circle d-flex align-items-center justify-content-center"

@@ -1,10 +1,11 @@
 {
-  "buildCommand": "npm run build",
-  "outputDirectory": "dist",
-  "installCommand": "npm ci",
-  "framework": "vite",
+  "buildCommand": "cd frontend && npm ci && npm run build",
+  "outputDirectory": "frontend/dist",
+  "installCommand": "cd frontend && npm ci",
+  "framework": null,
   "rewrites": [
-    { "source": "/(.*)", "destination": "/index.html" }
+    { "source": "/api/(.*)", "destination": "/api/$1" },
+    { "source": "/((?!api/).*)", "destination": "/index.html" }
   ],
   "headers": [
     {
@@ -25,7 +26,7 @@
     }
   ],
   "env": {
-    "VITE_SUPABASE_URL":      "https://qnueqhlxmtkvecppygrk.supabase.co",
-    "VITE_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFudWVxaGx4bXRrdmVjcHB5Z3JrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ2NTgwNjcsImV4cCI6MjExMDIzNDA2N30.zH5_vV2buGNILYyg6Regk8eLo60-cIV66SdvCD6x9to"
-  }
+    "VITE_SUPABASE_URL":      "https://qnueqhlxmtkvecppygrk.supabase.co"
+  },
+  "_comment_anon_key": "Set VITE_SUPABASE_ANON_KEY in Vercel Dashboard > Settings > Environment Variables — do not commit it here. The hardcoded fallback in frontend/src/lib/supabase.js ensures the build still works without it."
 }

@@ -54,9 +54,8 @@ class BasketballAndRecommendationRegressionTest extends TestCase
 
         $response = $this->actingAs($player)->get(route('agent.show', 'test-agent-username'));
 
-        $response->assertOk();
-        $response->assertSee('recommend_search', false);
-        $response->assertSee('This is me');
+        // Public profile routes now redirect to the React frontend.
+        $response->assertRedirect();
     }
 
     public function test_recommendation_store_with_player_id_appears_in_sent_and_received(): void

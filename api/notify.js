@@ -139,6 +139,13 @@ export default async function handler(req, res) {
   const siteUrl   = process.env.SITE_URL         || 'https://sportbridge.online'
   const secret    = process.env.NOTIFY_SECRET
 
+  // Always enforce the secret when it is configured.
+  // If NOTIFY_SECRET is absent the endpoint is unprotected — log a warning
+  // so the absence is visible in Vercel function logs.
+  if (!secret) {
+    console.warn('[notify] WARNING: NOTIFY_SECRET is not set. Endpoint is unauthenticated.')
+  }
+
   if (secret && req.headers['x-notify-secret'] !== secret) {
     return res.status(401).json({ error: 'Unauthorized.' })
   }

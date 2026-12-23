@@ -5,7 +5,9 @@
 
 -- Function: insert welcome notification when new profile is created
 CREATE OR REPLACE FUNCTION public.send_welcome_notification()
-RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER AS $$
+RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = ''
+AS $$
 BEGIN
   -- Skip admin accounts
   IF NEW.role IN ('super_admin', 'admin') THEN

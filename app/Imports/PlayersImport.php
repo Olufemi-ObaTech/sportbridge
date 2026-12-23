@@ -30,7 +30,7 @@ class PlayersImport implements SkipsOnFailure, ToModel, WithHeadingRow, WithVali
         $isBasketball = $sport === Player::SPORT_BASKETBALL;
         $playerModel = $isBasketball ? BasketballPlayer::class : Player::class;
 
-        return new $playerModel([
+        return new $playerModel(Player::sanitizeFootHand([
             'team_id' => $this->team->id,
             'academy_id' => $this->academy->id,
             'sport' => $sport,
@@ -40,14 +40,14 @@ class PlayersImport implements SkipsOnFailure, ToModel, WithHeadingRow, WithVali
             'nationality' => $row['nationality'],
             'position' => strtoupper($row['position']),
             'secondary_position' => filled($row['secondary_position'] ?? null) ? strtoupper($row['secondary_position']) : null,
-            'foot' => ! $isBasketball && filled($row['foot'] ?? null) ? strtolower($row['foot']) : null,
-            'dominant_hand' => $isBasketball && filled($row['dominant_hand'] ?? null) ? strtolower($row['dominant_hand']) : null,
+            'foot' => filled($row['foot'] ?? null) ? strtolower($row['foot']) : null,
+            'dominant_hand' => filled($row['dominant_hand'] ?? null) ? strtolower($row['dominant_hand']) : null,
             'height_cm' => $row['height_cm'] ?? null,
             'weight_kg' => $row['weight_kg'] ?? null,
             'jersey_number' => $row['jersey_number'] ?? null,
             'bio' => $row['bio'] ?? null,
             'is_public' => true,
-        ]);
+        ], $sport));
     }
 
     public function rules(): array

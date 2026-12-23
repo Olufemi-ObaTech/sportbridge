@@ -17,14 +17,14 @@ This guide describes the current product behaviour and the two application stack
 | Database | Supabase PostgreSQL | Profiles, players, org records, jobs, reports, verification, applications |
 | Authorization | PostgreSQL Row-Level Security (RLS) + database functions | Account ownership, role permissions, verified publishing, admin review |
 | File storage | Supabase Storage (`uploads` bucket) | Public media, private identity documents, CVs, licence evidence |
-| Hosting | Netlify (`sportbridge-com-ng` site) | Compiled single-page application |
+| Hosting | Vercel (`sportbridge` project) | Compiled single-page application + serverless functions |
 | Source & CI | GitHub Actions | Frontend build, lint, PHP test checks |
 
 The frontend source is in `frontend/`. The canonical database definition is `supabase/schema.sql`. Hosting and environment setup are in `DEPLOYMENT.md`.
 
 ### Legacy Local Application
 
-The repository also contains **Laravel 12 / PHP 8.2+ / Blade / Bootstrap / MySQL** code for local XAMPP development. It is **not** the production backend for the Netlify/Supabase application. See `README.md` for the Laravel setup.
+The repository also contains **Laravel 12 / PHP 8.2+ / Blade / Bootstrap / MySQL** code for local XAMPP development. It is **not** the production backend for the Vercel/Supabase application. See `README.md` for the Laravel setup.
 
 ### Interface Languages
 
@@ -279,21 +279,21 @@ Rebuilt admin UI (committed `a7577d4`) with:
 
 | Order | File | What it does |
 |---|---|---|
-| 1 | `supabase/schema.sql` | Creates all 31+ tables, RLS policies, triggers, indexes, helper functions |
-| 2 | `supabase/fix-roles.sql` | Patches `profiles_role_check` to include `sports_analyst`; patches `players_availability_check`; fixes any wrong user roles |
-| 3 | `supabase/seed.sql` | Inserts 50 international demo accounts — pure SQL, no PL/pgSQL blocks |
-| 4 | `supabase/patch-profile-badges.sql` | Creates `public_profile_badges` view for verified badge display |
-| **ONE-CLICK FIX** | **`supabase/fix-demo-accounts.sql`** | **Single file that does everything: patches constraints, upserts all 50 auth users + profiles, ensures clubs + players exist, confirms emails, resets admin password. Run this if any demo login fails.** |
+| 1 | `supabase/schema.sql` | Creates all 40+ tables, RLS policies, triggers, indexes, helper functions |
+| 2 | `supabase/migrations/20261027000000_sports_analyst_support.sql` | Patches `profiles_role_check` to include `sports_analyst`; patches `players_availability_check`; fixes any wrong user roles |
+| 3 | `supabase/demo/step5-players.sql` | Creates 28+ international demo players — part of the step1–step6 demo sequence |
+| 4 | (included in schema.sql) | `public_profile_badges` view is created by `schema.sql` — no separate patch needed |
+| **ONE-CLICK FIX** | **`supabase/demo/fix-login-now.sql`** | **Resets demo passwords, confirms all emails, fixes login for all demo accounts. Run this if any demo login fails.** |
 | Optional | `supabase/reset-passwords.sql` | Resets all demo account passwords if login stops working |
 
 **Demo account password:** `Demo@SportBridge1!`
-**Admin login:** `sportbridge.com.ng@gmail.com` / `SportBridge2026!`
+**Admin login:** `sportbridge.online@gmail.com` / `[your-password]`
 
 ### ⚡ Fastest way to fix demo login errors
 
-Go to [Supabase SQL Editor](https://supabase.com/dashboard/project/pzfohowzaeunywaqukwe/sql/new), paste the **entire contents** of `supabase/fix-demo-accounts.sql` and click **Run**. That single file fixes everything — constraints, passwords, profiles, player rows and email confirmation — for all 50 demo accounts.
+Go to [Supabase SQL Editor](https://supabase.com/dashboard/project/qnueqhlxmtkvecppygrk/sql/new), paste the **entire contents** of `supabase/demo/fix-login-now.sql` and click **Run**. That file resets all demo passwords and confirms all demo emails.
 
-### seed.sql — what it creates (v5, verified)
+### Demo accounts — what the step1–step6 sequence creates (v6)
 
 | Role | Count | Countries |
 |---|---|---|
@@ -330,17 +330,17 @@ VITE_SUPABASE_ANON_KEY=your-anon-key
 
 | Site | Purpose | Supabase Project |
 |---|---|---|
-| `sportbridge.netlify.app` | Demo site — 50 international demo accounts | Project #1 (demo data) |
-| `sportbridge.online` | Real site — clean database for real users | Project #2 (empty, real) |
+| `sportbridge.online` | Production site — React SPA + serverless functions (canonical; custom domain on Vercel) | Project `qnueqhlxmtkvecppygrk` |
+| Vercel-assigned deployment URL | Secondary access to the same Vercel deployment (`*.vercel.app`) — the custom domain is canonical | Same project |
 
 ### Connecting sportbridge.online
 
-1. Netlify dashboard → add `sportbridge.online` as custom domain (and `www.sportbridge.online`)
-2. Copy the exact DNS records Netlify shows → paste into registrar DNS settings
-3. Wait for Netlify to confirm DNS and provision HTTPS
+1. Vercel dashboard → Project Settings → Domains → add `sportbridge.online` (and `www.sportbridge.online`)
+2. Copy the exact DNS records Vercel shows → paste into registrar DNS settings
+3. Wait for Vercel to confirm DNS and provision HTTPS
 4. Supabase Auth → URL Configuration → set Site URL to `https://sportbridge.online` → add redirect URLs
-5. Set Netlify environment variables to the **second Supabase project** URL and anon key
-6. Never put a service-role key in Netlify environment variables
+5. Set Vercel environment variables to the Supabase project URL and anon key
+6. Never put a service-role key in Vercel environment variables
 
 ---
 

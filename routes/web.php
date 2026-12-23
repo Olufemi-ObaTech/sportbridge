@@ -33,6 +33,8 @@ use App\Http\Controllers\PublicProfileController;
 use App\Http\Controllers\PushSubscriptionController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SavedSearchController;
+// SitemapController — not currently routed (sitemap redirects to Vercel frontend)
+// Reactivate by changing the /sitemap.xml route to: [SitemapController::class, 'index']
 use App\Http\Controllers\SitemapController;
 use App\Http\Controllers\SportController;
 use App\Http\Controllers\TeamController;
@@ -48,9 +50,22 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 */
 
-Route::view('/', 'welcome')->name('home');
+Route::get('/', function () {
+    // In production: redirect to the React frontend on Vercel.
+    // In local/dev: show the local React dev server or the Laravel welcome fallback.
+    if (app()->environment('production')) {
+        return redirect()->away('https://sportbridge.online');
+    }
+    // Local dev: redirect to the Vite dev server so the React SPA loads
+    return redirect()->away('http://127.0.0.1:5173');
+})->name('home');
 
-Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('sitemap');
+Route::get('/sitemap.xml', function () {
+    if (app()->environment('production')) {
+        return redirect()->away('https://sportbridge.online/sitemap.xml');
+    }
+    return response('<!-- sitemap not available in local dev -->', 200, ['Content-Type' => 'text/xml']);
+})->name('sitemap');
 
 // Dynamic (not a static public/robots.txt file) so the Sitemap: line always
 // matches the real APP_URL instead of going stale if the domain changes.

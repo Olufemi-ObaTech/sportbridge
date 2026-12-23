@@ -7,13 +7,19 @@
 --       The admin user (sportbridge.online@gmail.com) is the creator.
 -- =============================================================================
 
+-- ── Add missing columns if not already present ───────────────────────────────
+ALTER TABLE public.courses ADD COLUMN IF NOT EXISTS source      TEXT DEFAULT 'manual';
+ALTER TABLE public.courses ADD COLUMN IF NOT EXISTS sort_order  INT  DEFAULT 0;
+ALTER TABLE public.courses ADD COLUMN IF NOT EXISTS reviewed_at TIMESTAMPTZ;
+ALTER TABLE public.courses ADD COLUMN IF NOT EXISTS duration_minutes INT;
+
 DO $$
 DECLARE
   admin_id UUID;
 BEGIN
   SELECT id INTO admin_id FROM auth.users WHERE email = 'sportbridge.online@gmail.com' LIMIT 1;
   IF admin_id IS NULL THEN
-    RAISE EXCEPTION 'Admin user not found. Run FINAL-PRODUCTION-SETUP.sql first.';
+    RAISE EXCEPTION 'Admin user not found. Run COMPLETE-SETUP.sql first.';
   END IF;
 
   -- Delete existing OFA seeded courses to avoid duplicates on re-run
@@ -338,12 +344,6 @@ Provider: Olufunke Football Academy · December 2026',
 
   RAISE NOTICE 'OFA curriculum seeded: 8 courses inserted for admin user %', admin_id;
 END $$;
-
--- ── Add missing columns if not already present ───────────────────────────────
-ALTER TABLE public.courses ADD COLUMN IF NOT EXISTS source      TEXT DEFAULT 'manual';
-ALTER TABLE public.courses ADD COLUMN IF NOT EXISTS sort_order  INT  DEFAULT 0;
-ALTER TABLE public.courses ADD COLUMN IF NOT EXISTS reviewed_at TIMESTAMPTZ;
-ALTER TABLE public.courses ADD COLUMN IF NOT EXISTS duration_minutes INT;
 
 -- ── Verify ───────────────────────────────────────────────────────────────────
 SELECT title, topic, status, sort_order, source

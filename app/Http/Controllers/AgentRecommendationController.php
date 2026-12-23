@@ -36,7 +36,14 @@ class AgentRecommendationController extends Controller
         $sent = AgentRecommendation::where('recommender_user_id', $user->id)->latest()->get();
 
         $received = $user->playerProfile
-            ? AgentRecommendation::where('player_id', $user->playerProfile->id)->latest()->get()
+            ? AgentRecommendation::where('player_id', $user->playerProfile->id)
+                // player_id only means the same thing per sport: football and
+                // basketball players have independent id sequences across two
+                // physical databases, so without the sport filter a colliding
+                // football recommendation could surface on a basketball
+                // player's list (and vice versa).
+                ->where('sport', $user->playerProfile->sport)
+                ->latest()->get()
             : collect();
 
         return view('recommendations.index', ['sent' => $sent, 'received' => $received]);

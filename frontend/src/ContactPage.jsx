@@ -6,7 +6,7 @@
 // WhatsApp number stored as char codes — not plain text in source
 const WA_NUM = [50,51,52,57,48,53,52,52,55,49,50,50,51].map(c => String.fromCharCode(c)).join('')
 
-export default function ContactPage({ onSignup }) {
+export default function ContactPage({ user, onSignup }) {
   const openWhatsApp = () => {
     window.open(`https://wa.me/${WA_NUM}?text=Hello%20SportBridge%2C%20I%20need%20help%20with%20FIFA%20guidance.`, '_blank', 'noopener,noreferrer')
   }
@@ -17,6 +17,11 @@ export default function ContactPage({ onSignup }) {
         <span className="text-uppercase small fw-semibold text-muted">SportBridge</span>
         <h1 className="h2 fw-bold mb-2" style={{ color:'var(--fc-blue-700)' }}>Contact Us</h1>
         <p className="text-muted">We&apos;re here to help. Reach out for support, partnerships or FIFA guidance.</p>
+        {!user && (
+          <button type="button" className="btn btn-primary rounded-pill px-4" onClick={() => onSignup('player')}>
+            <i className="bi bi-person-plus me-2" />Join SportBridge for free
+          </button>
+        )}
       </div>
 
       <div className="row g-4 mb-5">

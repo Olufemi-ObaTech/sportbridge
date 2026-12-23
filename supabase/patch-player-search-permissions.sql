@@ -40,8 +40,8 @@ CREATE POLICY "coaches: public read" ON public.coach_profiles
 
 CREATE POLICY "coaches: own row" ON public.coach_profiles
   FOR ALL TO authenticated
-  USING (profile_id = auth.uid())
-  WITH CHECK (profile_id = auth.uid());
+  USING (user_id = auth.uid())
+  WITH CHECK (user_id = auth.uid());
 
 CREATE POLICY "coaches: admin all" ON public.coach_profiles
   FOR ALL TO authenticated
@@ -62,8 +62,8 @@ CREATE POLICY "agents: public read" ON public.agent_profiles
 
 CREATE POLICY "agents: own row" ON public.agent_profiles
   FOR ALL TO authenticated
-  USING (profile_id = auth.uid())
-  WITH CHECK (profile_id = auth.uid());
+  USING (user_id = auth.uid())
+  WITH CHECK (user_id = auth.uid());
 
 CREATE POLICY "agents: admin all" ON public.agent_profiles
   FOR ALL TO authenticated

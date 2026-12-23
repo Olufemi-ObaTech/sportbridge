@@ -194,7 +194,7 @@ export default function GroupsPage({ supabase, user, onSignup, embedded }) {
     loadGroupDetail(activeGroup)
   }
 
-  const removeMember = async (memberId, memberUserId) => {
+  const removeMember = async (memberId) => {
     if (!window.confirm('Remove this member?')) return
     await supabase.from('group_members').update({ status: 'banned' }).eq('id', memberId)
     await supabase.from('groups').update({ member_count: Math.max(1, (activeGroup.member_count || 1) - 1) }).eq('id', activeGroup.id)
@@ -521,7 +521,7 @@ export default function GroupsPage({ supabase, user, onSignup, embedded }) {
                     )}
                     {isGroupAdmin && m.user_id !== user.id && (
                       <button className="btn btn-link btn-sm text-danger p-0 ms-1"
-                        style={{ fontSize:11 }} onClick={() => removeMember(m.id, m.user_id)}
+                        style={{ fontSize:11 }} onClick={() => removeMember(m.id)}
                         title="Remove member">
                         <i className="bi bi-x-lg" />
                       </button>

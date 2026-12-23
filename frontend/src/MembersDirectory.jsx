@@ -154,20 +154,6 @@ function VerifiedGate({ user, profile, onSignup, children }) {
   )
 }
 
-// ─── Info row helper ───────────────────────────────────────────────────────────
-function InfoRow({ icon, label, value }) {
-  if (!value) return null
-  return (
-    <div className="d-flex align-items-start gap-2 mb-2">
-      <i className={`bi ${icon} text-primary flex-shrink-0 mt-1`} style={{ fontSize: 14 }} aria-hidden="true" />
-      <div>
-        <span className="small text-muted">{label}: </span>
-        <span className="small fw-semibold">{value}</span>
-      </div>
-    </div>
-  )
-}
-
 // ─── Coach / Analyst full profile ──────────────────────────────────────────────
 function CoachProfile({ supabase, member, profile, user, onBack, onSignup, role, onMessageUser }) {
   const m = ROLE_META[role] ?? ROLE_META.coach

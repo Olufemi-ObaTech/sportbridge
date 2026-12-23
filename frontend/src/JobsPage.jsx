@@ -207,6 +207,7 @@ export default function JobsPage({ supabase, user, onSignup }) {
         <h1 className="h2 fw-bold mb-1" style={{ color: 'var(--fc-blue-700)' }}>Football Job Board</h1>
         <p className="text-muted mb-0">Player and staff openings, plus verified professionals seeking roles.</p>
       </div>
+      <FeeSafetyNotice />
 
       {/* Desktop sticky filter bar */}
       <div className="d-none d-md-block sb-filter-bar mb-4 py-3 px-0">

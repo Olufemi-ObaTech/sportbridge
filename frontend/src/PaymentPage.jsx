@@ -13,11 +13,11 @@
  *
  * When ready to activate:
  *  1. Set PAYMENTS_ENABLED = true in features.js
- *  2. Add VITE_STRIPE_PUBLISHABLE_KEY to Netlify env vars
- *  3. Create a Netlify Function (create-checkout-session.mjs) that calls
+ *  2. Add VITE_STRIPE_PUBLISHABLE_KEY to Vercel environment variables
+ *  3. Create a Vercel Serverless Function (api/create-checkout-session.js) that calls
  *     Stripe's checkout.sessions.create with the selected price ID
- *  4. Add STRIPE_SECRET_KEY to Netlify env vars (server-side only)
- *  5. Set up Stripe webhook → Netlify Function to update profiles.plan
+ *  4. Add STRIPE_SECRET_KEY to Vercel environment variables (server-side only)
+ *  5. Set up Stripe webhook → Vercel Function to update profiles.plan
  */
 
 import { PAYMENTS_ENABLED } from './lib/features'

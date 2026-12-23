@@ -196,7 +196,7 @@
 <div class="key-points">
   <p>&#x1F512; <strong>All contact through secure inbox</strong> &mdash; no phone numbers or emails ever shown publicly</p>
   <p>&#x2705; <strong>6 roles</strong> &nbsp;&#183;&nbsp; <strong>5 languages</strong> (EN / FR / PT / AR / ES) &nbsp;&#183;&nbsp; Verified badges (human-reviewed)</p>
-  <p>&#x1F4CD; Demo site: <strong>sportbridge.netlify.app</strong> &nbsp;&#183;&nbsp; Production: <strong>sportbridge.online</strong></p>
+  <p>&#x1F4CD; Production site: <strong>sportbridge.online</strong></p>
 </div>
 
 <hr class="section-divider">
@@ -421,7 +421,7 @@
     <tr><td>Auth</td><td>Supabase Auth + Brevo SMTP</td><td>Registration, sign-in, email confirmation</td></tr>
     <tr class="even"><td>Authorization</td><td>Row-Level Security (RLS)</td><td>Ownership, role permissions, admin-only access</td></tr>
     <tr><td>File Storage</td><td>Supabase Storage</td><td>Videos, CVs, photos, identity documents</td></tr>
-    <tr class="even"><td>Hosting</td><td>Netlify</td><td>Demo site (sportbridge.netlify.app)</td></tr>
+    <tr class="even"><td>Hosting</td><td>Vercel</td><td>sportbridge.online (custom domain on Vercel)</td></tr>
     <tr><td>Languages</td><td>English, Fran&ccedil;ais, Portugu&ecirc;s, &#x0627;&#x0644;&#x0639;&#x0631;&#x0628;&#x064A;&#x0629;, Espa&ntilde;ol</td><td>Full interface translation incl. RTL for Arabic</td></tr>
     <tr class="even"><td>Deployment</td><td>GitHub Actions CI/CD</td><td>Automated build &amp; deploy on every push to main</td></tr>
   </tbody>
@@ -433,7 +433,7 @@
 <h2>5. Demo Accounts</h2>
 
 <p><strong>Password for all demo accounts:</strong> <span class="highlight">Demo@SportBridge1!</span></p>
-<p><strong>Admin password:</strong> <span class="highlight">SportBridge2026!</span></p>
+<p><strong>Admin password:</strong> <span class="highlight">(set via .env ADMIN_PASSWORD � change on first run)</span></p>
 
 <br>
 <table>
@@ -445,7 +445,7 @@
     </tr>
   </thead>
   <tbody>
-    <tr><td>Super Admin</td><td>sportbridge.com.ng@gmail.com</td><td>SportBridge2026!</td></tr>
+    <tr><td>Super Admin</td><td>sportbridge.online@gmail.com</td><td>(set via .env ADMIN_PASSWORD � change on first run)</td></tr>
     <tr class="even"><td>Head Coach (Brazil)</td><td>carlos.mendes@sportbridge.demo</td><td>Demo@SportBridge1!</td></tr>
     <tr><td>Sporting Director (Spain)</td><td>javier.morales@sportbridge.demo</td><td>Demo@SportBridge1!</td></tr>
     <tr class="even"><td>Assistant Coach (Italy)</td><td>marco.rossi@sportbridge.demo</td><td>Demo@SportBridge1!</td></tr>

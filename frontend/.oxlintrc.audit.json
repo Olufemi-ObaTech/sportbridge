@@ -1,0 +1,12 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["react", "oxc"],
+  "rules": {
+    "no-undef": "error",
+    "no-unused-vars": "error",
+    "react/jsx-no-undef": "error",
+    "react/void-dom-elements-no-children": "error",
+    "react/jsx-key": "error",
+    "react/rules-of-hooks": "error"
+  }
+}

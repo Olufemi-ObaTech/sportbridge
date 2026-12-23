@@ -12,7 +12,7 @@ dist
 dist-ssr
 *.local
 
-# Supabase credentials — set these in Netlify env vars for production builds
+# Supabase credentials — set these in Vercel env vars for production builds
 .env
 .env.local
 .env.*.local

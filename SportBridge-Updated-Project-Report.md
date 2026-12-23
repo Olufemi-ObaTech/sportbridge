@@ -1,13 +1,13 @@
 # SportBridge — Updated Project Report
-**Date:** October 2026 | **Status:** Live on Netlify | **Build:** 92 modules, clean
+**Date:** October 2026 | **Status:** Live on Vercel | **Build:** 92 modules, clean
 
 ---
 
 ## Platform Summary
 SportBridge is a verified football talent platform connecting players, coaches, agents, academies, sports analysts and clubs worldwide. Built with React 19 + Vite 8 + Supabase PostgreSQL.
 
-**Live URL:** https://sportbridge-com-ng.netlify.app  
-**Admin login:** sportbridge.com.ng@gmail.com / `SportBridge2026!`  
+**Live URL:** https://sportbridge.online  
+**Admin login:** sportbridge.online@gmail.com / `[your-password]`  
 **Demo password (all others):** `Demo@SportBridge1!`
 
 ---
@@ -20,7 +20,7 @@ SportBridge is a verified football talent platform connecting players, coaches, 
 | Database | Supabase PostgreSQL (31+ tables, RLS) |
 | Auth | Supabase Auth + Brevo SMTP |
 | File Storage | Supabase Storage |
-| Hosting | Netlify (auto-deploy from GitHub) |
+| Hosting | Vercel (auto-deploy from GitHub) |
 | Languages | EN · FR · PT · AR (RTL) · ES — 850+ strings |
 | Legacy (local) | Laravel 12 + PHP 8.2 + MySQL |
 
@@ -156,7 +156,7 @@ Then: Supabase → Authentication → Email → turn OFF "Confirm email"
 
 | Role | Email | Password |
 |------|-------|----------|
-| Super Admin | sportbridge.com.ng@gmail.com | `SportBridge2026!` |
+| Super Admin | sportbridge.online@gmail.com | `[your-password]` |
 | Head Coach (Brazil) | carlos.mendes@sportbridge.demo | `Demo@SportBridge1!` |
 | Sporting Director (Spain) | javier.morales@sportbridge.demo | `Demo@SportBridge1!` |
 | S&C Coach (Australia) | sarah.mitchell@sportbridge.demo | `Demo@SportBridge1!` |

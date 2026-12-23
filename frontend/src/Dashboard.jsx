@@ -63,72 +63,18 @@ const COUNTRIES = [
   'Other',
 ]
 
-const CITIES_BY_COUNTRY = {
-  'Nigeria':['Lagos','Abuja','Kano','Ibadan','Port Harcourt','Benin City','Kaduna','Enugu','Owerri','Warri','Calabar','Uyo','Abeokuta','Ilorin','Jos'],
-  'Ghana':['Accra','Kumasi','Tamale','Cape Coast','Takoradi','Tema'],
-  'South Africa':['Johannesburg','Cape Town','Durban','Pretoria','Port Elizabeth','Soweto'],
-  'Kenya':['Nairobi','Mombasa','Kisumu','Nakuru','Eldoret'],
-  'Egypt':['Cairo','Alexandria','Giza','Luxor','Aswan'],
-  'Senegal':['Dakar','Touba','Thies','Saint-Louis'],
-  'Cameroon':['Yaounde','Douala','Bamenda','Garoua'],
-  'Morocco':['Casablanca','Rabat','Fes','Marrakech','Agadir','Tangier'],
-  'Algeria':['Algiers','Oran','Constantine','Annaba'],
-  'England':['London','Manchester','Birmingham','Liverpool','Leeds','Newcastle','Sheffield','Bristol','Leicester'],
-  'France':['Paris','Lyon','Marseille','Toulouse','Nice','Nantes','Bordeaux','Lille'],
-  'Germany':['Berlin','Munich','Hamburg','Cologne','Frankfurt','Stuttgart','Dortmund','Leipzig'],
-  'Spain':['Madrid','Barcelona','Valencia','Seville','Bilbao','Malaga','Zaragoza'],
-  'Portugal':['Lisbon','Porto','Braga','Coimbra','Faro'],
-  'Italy':['Rome','Milan','Naples','Turin','Florence','Venice','Bologna'],
-  'Netherlands':['Amsterdam','Rotterdam','The Hague','Utrecht','Eindhoven'],
-  'Belgium':['Brussels','Antwerp','Ghent','Bruges','Liege'],
-  'Turkey':['Istanbul','Ankara','Izmir','Bursa','Antalya'],
-  'Poland':['Warsaw','Krakow','Lodz','Wroclaw','Poznan'],
-  'Ukraine':['Kyiv','Kharkiv','Odessa','Lviv','Dnipro'],
-  'Brazil':['Sao Paulo','Rio de Janeiro','Brasilia','Salvador','Fortaleza','Belo Horizonte','Curitiba','Recife'],
-  'Argentina':['Buenos Aires','Cordoba','Rosario','Mendoza','La Plata'],
-  'USA':['New York','Los Angeles','Chicago','Houston','Miami','Atlanta','Dallas','Boston','Philadelphia'],
-  'Mexico':['Mexico City','Guadalajara','Monterrey','Tijuana','Puebla'],
-  'Colombia':['Bogota','Medellin','Cali','Barranquilla','Cartagena'],
-  'Japan':['Tokyo','Osaka','Yokohama','Nagoya','Sapporo','Fukuoka','Kobe'],
-  'South Korea':['Seoul','Busan','Incheon','Daegu','Daejeon'],
-  'China':['Beijing','Shanghai','Guangzhou','Shenzhen','Chengdu','Wuhan'],
-  'India':['Mumbai','Delhi','Bangalore','Chennai','Kolkata','Hyderabad','Pune'],
-  'Saudi Arabia':['Riyadh','Jeddah','Mecca','Medina','Dammam'],
-  'UAE':['Dubai','Abu Dhabi','Sharjah','Ajman'],
-  'Qatar':['Doha','Al Rayyan','Lusail'],
-  'Australia':['Sydney','Melbourne','Brisbane','Perth','Adelaide'],
-  'Other':[],
-}
-
 // Smart country select — shows free-text input when "Other" selected
 function CountrySelect({ value, onChange, id }) {
+  const isCustom = value && value !== 'Other' && !COUNTRIES.includes(value)
   return (
-    <select className="form-select" value={value} onChange={e => onChange(e.target.value)} id={id}>
-      <option value="">— Select country —</option>
-      {COUNTRIES.map(c => <option key={c} value={c}>{c}</option>)}
-      {(value === 'Other' || (value && !COUNTRIES.includes(value))) && (
-        <input className="form-control mt-1" placeholder="Type your country" value={value === 'Other' ? '' : value} onChange={e => onChange(e.target.value)} />
-      )}
-    </select>
-  )
-}
-
-// Smart city field — dropdown of known cities + free text option
-function CityInput({ country, value, onChange }) {
-  const cities = CITIES_BY_COUNTRY[country] || []
-  if (!country || cities.length === 0) {
-    return <input className="form-control" value={value} onChange={e => onChange(e.target.value)} placeholder="Enter your city" />
-  }
-  const isCustom = value && !cities.includes(value)
-  return (
-    <div className="d-flex flex-column gap-1">
-      <select className="form-select" value={isCustom ? '__other__' : (value || '')} onChange={e => { if (e.target.value === '__other__') onChange(''); else onChange(e.target.value) }}>
-        <option value="">— Select city —</option>
-        {cities.map(c => <option key={c} value={c}>{c}</option>)}
-        <option value="__other__">Other (type below)</option>
+    <div>
+      <select className="form-select" value={isCustom ? 'Other' : value} onChange={e => onChange(e.target.value)} id={id}>
+        <option value="">— Select country —</option>
+        {COUNTRIES.map(c => <option key={c} value={c}>{c === 'Other' ? 'Other (type below)' : c}</option>)}
       </select>
-      {(isCustom || value === '') && (
-        <input className="form-control" value={isCustom ? value : ''} onChange={e => onChange(e.target.value)} placeholder="Type your city" />
+      {(value === 'Other' || isCustom) && (
+        <input className="form-control mt-2" placeholder="Type your country" aria-label="Other country"
+          value={isCustom ? value : ''} onChange={e => onChange(e.target.value)} />
       )}
     </div>
   )
@@ -224,6 +170,7 @@ function SocialMediaFields({ draft, upd }) {
                   value={draft[key] ?? ''}
                   onChange={upd(key)}
                   placeholder={placeholder}
+                  aria-label={label}
                 />
               </div>
             </div>
@@ -614,7 +561,7 @@ function SignedImageThumb({ path, supabase, label }) {
 
 // ——— Player dashboard —————————————————————————————————————————————————————————
 
-function PlayerDashboard({ supabase, user, profile, onContactUs }) {
+function PlayerDashboard({ supabase, user, profile }) {
   const [player,        setPlayer]      = useState(null)
   const [draft,         setDraft]       = useState(null)
   const [saving,        setSaving]      = useState(false)
@@ -901,8 +848,16 @@ function PlayerDashboard({ supabase, user, profile, onContactUs }) {
               <Field label="Availability">
                 <select className="form-select" value={draft.availability} onChange={upd('availability')}>
                   <option value="available_now">Available Now</option>
+                  <option value="available_jan_2026">Available Jan 2026</option>
+                  <option value="available_jul_2026">Available Jul 2026</option>
                   <option value="available_jan_2027">Available Jan 2027</option>
                   <option value="available_jul_2027">Available Jul 2027</option>
+                  <option value="available_jan_2028">Available Jan 2028</option>
+                  <option value="available_jul_2028">Available Jul 2028</option>
+                  <option value="available_jan_2029">Available Jan 2029</option>
+                  <option value="available_jul_2029">Available Jul 2029</option>
+                  <option value="available_jan_2030">Available Jan 2030</option>
+                  <option value="available_jul_2030">Available Jul 2030</option>
                   <option value="under_contract">Under Contract</option>
                 </select>
               </Field>
@@ -1130,7 +1085,7 @@ function PlayerDashboard({ supabase, user, profile, onContactUs }) {
 
 // ——— Coach dashboard ——————————————————————————————————————————————————————————
 
-function CoachDashboard({ supabase, user, profile, onContactUs }) {
+function CoachDashboard({ supabase, user, profile }) {
   const [coach,      setCoach]      = useState(null)
   const [draft,      setDraft]      = useState(null)
   const [saving,     setSaving]     = useState(false)
@@ -1304,7 +1259,7 @@ function CoachDashboard({ supabase, user, profile, onContactUs }) {
       </ul>
 
       {activeTab === 'groups' && <GroupsPage supabase={supabase} user={user} embedded />}
-      {activeTab === 'roster' && <PlayerRosterPage supabase={supabase} user={user} profile={profile} />}
+      {activeTab === 'roster' && <PlayerRosterPage supabase={supabase} user={user} />}
       {activeTab === 'education' && <SportEducationPage supabase={supabase} user={user} userRole="coach" onSignup={null} isAdmin={false} />}
 
       {activeTab === 'profile' && draft && (
@@ -1487,7 +1442,7 @@ function CoachDashboard({ supabase, user, profile, onContactUs }) {
 
 // ——— Agent dashboard ——————————————————————————————————————————————————————————
 
-function AgentDashboard({ supabase, user, profile, onContactUs }) {
+function AgentDashboard({ supabase, user, profile }) {
   const [agent,          setAgent]        = useState(null)
   const [draft,          setDraft]        = useState(null)
   const [saving,         setSaving]       = useState(false)
@@ -1616,7 +1571,7 @@ function AgentDashboard({ supabase, user, profile, onContactUs }) {
       </ul>
 
       {activeTab === 'groups' && <GroupsPage supabase={supabase} user={user} embedded />}
-      {activeTab === 'roster' && <PlayerRosterPage supabase={supabase} user={user} profile={profile} />}
+      {activeTab === 'roster' && <PlayerRosterPage supabase={supabase} user={user} />}
       {activeTab === 'education' && <SportEducationPage supabase={supabase} user={user} userRole="agent" onSignup={null} isAdmin={false} />}
 
       {activeTab === 'profile' && draft && (
@@ -1729,7 +1684,7 @@ function AgentDashboard({ supabase, user, profile, onContactUs }) {
 
 // ——— Academy dashboard ————————————————————————————————————————————————————————
 
-function AcademyDashboard({ supabase, user, profile, onContactUs }) {
+function AcademyDashboard({ supabase, user, profile }) {
   const [academy, setAcademy] = useState(null)
   const [club,    setClub]    = useState(null)
   const [draft,   setDraft]   = useState(null)
@@ -2023,7 +1978,7 @@ function AcademyDashboard({ supabase, user, profile, onContactUs }) {
 // ——— Sports Analyst dashboard ——————————————————————————————————————————————————
 // Uses coach_profiles table (profiles.role = 'sports_analyst')
 
-function SportsAnalystDashboard({ supabase, user, profile, onContactUs }) {
+function SportsAnalystDashboard({ supabase, user, profile }) {
   const [analyst,    setAnalyst]    = useState(null)
   const [draft,      setDraft]      = useState(null)
   const [saving,     setSaving]     = useState(false)
@@ -2196,7 +2151,7 @@ function SportsAnalystDashboard({ supabase, user, profile, onContactUs }) {
 
       {/* Profile form */}
       {activeTab === 'groups' && <GroupsPage supabase={supabase} user={user} embedded />}
-      {activeTab === 'roster' && <PlayerRosterPage supabase={supabase} user={user} profile={profile} />}
+      {activeTab === 'roster' && <PlayerRosterPage supabase={supabase} user={user} />}
       {activeTab === 'education' && <SportEducationPage supabase={supabase} user={user} userRole="sports_analyst" onSignup={null} isAdmin={false} />}
 
       {activeTab === 'profile' && draft && (
@@ -2451,6 +2406,9 @@ function AdminDashboard({ supabase, user }) {
   const [reportNote,   setReportNote]  = useState({})
   const [reportFilter, setReportFilter]= useState('all')
   const [reportLoading,setReportLoading]= useState(false)
+  const [securityEvents, setSecurityEvents] = useState([])
+  const [securityEventCount, setSecurityEventCount] = useState(0)
+  const [securityLoading, setSecurityLoading] = useState(false)
   // Pending count loaded on mount — drives banner + tab badge
   const [pendingVerifCount, setPendingVerifCount] = useState(0)
   const [verifFilter,       setVerifFilter]       = useState('all') // 'all'|'pending'|'unverified'|'approved'|'rejected'
@@ -2503,6 +2461,54 @@ function AdminDashboard({ supabase, user }) {
   }, [supabase])
 
   const refreshReports = useCallback(() => { setReportQueue([]); loadReports() }, [loadReports])
+
+  const loadSecurityEvents = useCallback(async () => {
+    setSecurityLoading(true)
+    setError('')
+    const [{ data, error: eventsError }, { count, error: countError }] = await Promise.all([
+      supabase.from('security_events')
+        .select('id, event_type, source, error_name, page_path, status, created_at, reviewed_at', { count: 'exact' })
+        .order('created_at', { ascending: false })
+        .limit(100),
+      supabase.from('security_events')
+        .select('id', { count: 'exact', head: true })
+        .eq('status', 'open'),
+    ])
+
+    if (eventsError || countError) {
+      const failure = eventsError || countError
+      setError(`Security events could not load: ${failure.message}`)
+      setSecurityLoading(false)
+      return
+    }
+
+    setSecurityEvents(data ?? [])
+    setSecurityEventCount(count ?? 0)
+    setSecurityLoading(false)
+  }, [supabase])
+
+  useEffect(() => {
+    loadSecurityEvents()
+  }, [loadSecurityEvents])
+
+  const updateSecurityEvent = async (incident, status) => {
+    setError('')
+    setSecurityLoading(true)
+    const { error: updateError } = await supabase.from('security_events').update({
+      status,
+      reviewed_by: user.id,
+      reviewed_at: new Date().toISOString(),
+    }).eq('id', incident.id)
+
+    if (updateError) {
+      setError(`Security event could not be updated: ${updateError.message}`)
+      setSecurityLoading(false)
+      return
+    }
+
+    await loadSecurityEvents()
+    setNotice(status === 'resolved' ? 'Security event resolved.' : 'Security event acknowledged.')
+  }
 
   useEffect(() => {
     let alive = true
@@ -2691,9 +2697,10 @@ function AdminDashboard({ supabase, user }) {
     if (activeTab === 'reports' && reportQueue.length === 0) {
       loadReports()
     }
-  }, [activeTab, supabase, loadReports, duplicates.length, flagged.length, verifQueue.length, reportQueue.length, profilesLoaded])
-
-  const refreshVerifQueue = () => { setVerifQueue([]) }
+    if (activeTab === 'security') {
+      loadSecurityEvents()
+    }
+  }, [activeTab, supabase, loadReports, loadSecurityEvents, duplicates.length, flagged.length, verifQueue.length, reportQueue.length, profilesLoaded])
 
   // Send a custom inbox message to a user from the verification queue
   const sendVerifReminder = async (req) => {
@@ -3044,6 +3051,7 @@ function AdminDashboard({ supabase, user }) {
     ['analytics',    'bi-graph-up-arrow',      'Analytics'],
     ['verification', 'bi-patch-check',         `Verify${pendingVerif > 0 ? ` (${pendingVerif})` : ''}`],
     ['reports',      'bi-flag-fill',           `Reports${reportQueue.length > 0 ? ` (${reportQueue.length})` : ''}`],
+    ['security',     'bi-shield-exclamation', `Security${securityEventCount > 0 ? ` (${securityEventCount})` : ''}`],
     ['duplicates',   'bi-files',               'Duplicates'],
     ['flagged',      'bi-exclamation-triangle-fill', 'Fee-Flagged'],
     ['education',    'bi-mortarboard-fill',    'Sport Education'],
@@ -3060,6 +3068,16 @@ function AdminDashboard({ supabase, user }) {
           <span>{pendingVerif} account{pendingVerif > 1 ? 's' : ''} pending verification review</span>
           <button className="btn btn-sm btn-danger ms-auto" type="button" onClick={() => setActiveTab('verification')}>
             Review now
+          </button>
+        </div>
+      )}
+
+      {securityEventCount > 0 && activeTab !== 'security' && (
+        <div className="alert alert-warning d-flex align-items-center gap-3 mb-4 fw-semibold" role="alert">
+          <i className="bi bi-shield-exclamation fs-5 flex-shrink-0" />
+          <span>{securityEventCount} open security event{securityEventCount === 1 ? '' : 's'} need review</span>
+          <button className="btn btn-sm btn-warning ms-auto" type="button" onClick={() => setActiveTab('security')}>
+            Review
           </button>
         </div>
       )}
@@ -4513,6 +4531,68 @@ function AdminDashboard({ supabase, user }) {
           ))}
         </div>
       )}
+
+      {activeTab==='security' && (
+        <div className="card p-4">
+          <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+            <div>
+              <h2 className="h5 fw-bold mb-1" style={{ color:'var(--fc-blue-700)' }}>
+                <i className="bi bi-shield-exclamation me-2 text-danger" />Security Events
+              </h2>
+              <p className="small text-muted mb-0">Frontend crashes and security errors reported by SportBridge.</p>
+            </div>
+            <button className="btn btn-outline-primary btn-sm" type="button" onClick={loadSecurityEvents} disabled={securityLoading}>
+              {securityLoading ? <span className="spinner-border spinner-border-sm me-1" /> : <i className="bi bi-arrow-clockwise me-1" />}
+              Refresh
+            </button>
+          </div>
+
+          {securityLoading ? (
+            <div className="text-center py-4 text-muted"><span className="spinner-border spinner-border-sm me-2" />Loading security events…</div>
+          ) : securityEvents.length === 0 ? (
+            <div className="text-center py-5 text-muted">
+              <i className="bi bi-shield-check fs-1 d-block mb-2 text-success" />
+              <p className="mb-0">No security events have been reported.</p>
+            </div>
+          ) : (
+            <div className="table-responsive">
+              <table className="table table-sm align-middle">
+                <thead className="table-light">
+                  <tr><th>Reported</th><th>Type</th><th>Page</th><th>Source</th><th>Status</th><th>Actions</th></tr>
+                </thead>
+                <tbody>
+                  {securityEvents.map((incident) => (
+                    <tr key={incident.id}>
+                      <td className="small">{new Date(incident.created_at).toLocaleString()}</td>
+                      <td>
+                        <span className={`badge ${incident.event_type === 'security_error' ? 'text-bg-danger' : 'text-bg-warning'}`}>
+                          {incident.event_type.replaceAll('_', ' ')}
+                        </span>
+                        <div className="small text-muted mt-1">{incident.error_name}</div>
+                      </td>
+                      <td className="small font-monospace">{incident.page_path}</td>
+                      <td className="small">{incident.source.replaceAll('_', ' ')}</td>
+                      <td><span className="badge text-bg-light border">{incident.status}</span></td>
+                      <td>
+                        <div className="d-flex gap-1">
+                          {incident.status === 'open' && (
+                            <button className="btn btn-outline-warning btn-sm" type="button" disabled={securityLoading}
+                              onClick={() => updateSecurityEvent(incident, 'acknowledged')}>Acknowledge</button>
+                          )}
+                          {incident.status !== 'resolved' && (
+                            <button className="btn btn-outline-success btn-sm" type="button" disabled={securityLoading}
+                              onClick={() => updateSecurityEvent(incident, 'resolved')}>Resolve</button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
       {/* ── Admin Profile Viewer Overlay ── */}
       {viewingProfile && (
         <div
@@ -4552,36 +4632,27 @@ function AdminDashboard({ supabase, user }) {
             {/* Coach / Analyst profile */}
             {(viewingProfile.type === 'coach' || viewingProfile.type === 'sports_analyst') && viewingProfile.item && (
               <AdminProfileCard
-                supabase={supabase}
-                user={user}
                 member={viewingProfile.item}
                 profile={viewingProfile.profile}
                 role={viewingProfile.type}
-                onClose={() => setViewingProfile(null)}
               />
             )}
 
             {/* Agent profile */}
             {viewingProfile.type === 'agent' && viewingProfile.item && (
               <AdminProfileCard
-                supabase={supabase}
-                user={user}
                 member={viewingProfile.item}
                 profile={viewingProfile.profile}
                 role="agent"
-                onClose={() => setViewingProfile(null)}
               />
             )}
 
             {/* Club / Academy profile */}
             {viewingProfile.type === 'academy' && viewingProfile.item && (
               <AdminProfileCard
-                supabase={supabase}
-                user={user}
                 member={viewingProfile.item}
                 profile={viewingProfile.profile}
                 role="academy"
-                onClose={() => setViewingProfile(null)}
               />
             )}
           </div>
@@ -4602,7 +4673,7 @@ function AdminDashboard({ supabase, user }) {
 
 // ── AdminProfileCard — rich profile view used inside the admin overlay ─────────
 // Shows all data for coach/analyst/agent/club regardless of is_public setting.
-function AdminProfileCard({ supabase, user, member, profile, role, onClose }) {
+function AdminProfileCard({ member, profile, role }) {
   const ROLE_META_ADMIN = {
     coach:          { icon:'bi-clipboard2-pulse', colour:'#F5B301', label:'Coach / Manager',  darkText:true  },
     sports_analyst: { icon:'bi-graph-up-arrow',   colour:'#fd7e14', label:'Sports Analyst',   darkText:false },
@@ -5073,11 +5144,11 @@ function Dashboard({ supabase, user, onBack, onCommunity, onContactUs, onProfile
 
   const roleContent = () => {
     if (role === 'super_admin')    return <AdminDashboard        supabase={supabase} user={user} />
-    if (role === 'player')         return <PlayerDashboard       supabase={supabase} user={user} profile={profile} onContactUs={onContactUs} />
-    if (role === 'coach')          return <CoachDashboard        supabase={supabase} user={user} profile={profile} onContactUs={onContactUs} />
-    if (role === 'agent')          return <AgentDashboard        supabase={supabase} user={user} profile={profile} onContactUs={onContactUs} />
-    if (role === 'academy')        return <AcademyDashboard      supabase={supabase} user={user} profile={profile} onContactUs={onContactUs} />
-    if (role === 'sports_analyst') return <SportsAnalystDashboard supabase={supabase} user={user} profile={profile} onContactUs={onContactUs} />
+    if (role === 'player')         return <PlayerDashboard       supabase={supabase} user={user} profile={profile} />
+    if (role === 'coach')          return <CoachDashboard        supabase={supabase} user={user} profile={profile} />
+    if (role === 'agent')          return <AgentDashboard        supabase={supabase} user={user} profile={profile} />
+    if (role === 'academy')        return <AcademyDashboard      supabase={supabase} user={user} profile={profile} />
+    if (role === 'sports_analyst') return <SportsAnalystDashboard supabase={supabase} user={user} profile={profile} />
     return <div className="alert alert-warning">Unknown role <strong>{role}</strong>. Please contact support.</div>
   }
 
@@ -5098,9 +5169,14 @@ function Dashboard({ supabase, user, onBack, onCommunity, onContactUs, onProfile
             <VerificationBadge status={profile.verification_status} />
           </div>
         </div>
-        <button className="btn btn-outline-primary btn-sm" onClick={onBack} type="button">
-          <i className="bi bi-arrow-left me-1" />Back to home
-        </button>
+        <div className="d-flex gap-2">
+          <button className="btn btn-outline-primary btn-sm" onClick={onCommunity} type="button">
+            <i className="bi bi-people me-1" />Community feed
+          </button>
+          <button className="btn btn-outline-primary btn-sm" onClick={onBack} type="button">
+            <i className="bi bi-arrow-left me-1" />Back to home
+          </button>
+        </div>
       </div>
 
       {/* Dashboard-level tabs: Main | Notifications | Inbox */}

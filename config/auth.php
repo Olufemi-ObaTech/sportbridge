@@ -42,6 +42,14 @@ return [
             'driver' => 'session',
             'provider' => 'users',
         ],
+        // Token guard for the /api routes (routes/api.php group uses
+        // 'auth:sanctum'). Without this entry Laravel silently falls back to
+        // the session 'web' guard, which both breaks token auth (302 redirects
+        // instead of JSON 401s) and null-crashes AuthController::logout()'s
+        // currentAccessToken() call.
+        'sanctum' => [
+            'driver' => 'sanctum',
+        ],
     ],
 
     /*

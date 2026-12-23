@@ -7,7 +7,7 @@
 
 with expected_accounts(email, expected_role) as (
   values
-    ('sportbridge.com.ng@gmail.com', 'super_admin'),
+    ('sportbridge.online@gmail.com', 'super_admin'),
     ('carlos.mendes@sportbridge.demo', 'coach'),
     ('javier.morales@sportbridge.demo', 'coach'),
     ('marco.rossi@sportbridge.demo', 'coach'),

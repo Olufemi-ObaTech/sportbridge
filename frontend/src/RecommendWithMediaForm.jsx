@@ -13,7 +13,7 @@
 import { useState } from 'react'
 import { blockContactInfo } from './lib/uploadGuards'
 
-export default function RecommendWithMediaForm({ supabase, user, role, onSaved }) {
+export default function RecommendWithMediaForm({ supabase, user, role: _role, onSaved }) {
   const [search,       setSearch]       = useState('')
   const [players,      setPlayers]      = useState([])
   const [selectedId,   setSelectedId]   = useState('')
@@ -284,10 +284,10 @@ export default function RecommendWithMediaForm({ supabase, user, role, onSaved }
         </div>
         <div className="d-flex flex-wrap gap-2 mb-3">
           {[
-            ['none',  'bi-x-circle',              'No attachment', 'text-bg-secondary'],
-            ['video', 'bi-camera-video-fill',      'Highlight video', 'text-bg-primary'],
-            ['cv',    'bi-file-earmark-person-fill','Player CV (PDF)', 'text-bg-success'],
-          ].map(([type, icon, label, badge]) => (
+            ['none',  'bi-x-circle',              'No attachment'],
+            ['video', 'bi-camera-video-fill',      'Highlight video'],
+            ['cv',    'bi-file-earmark-person-fill','Player CV (PDF)'],
+          ].map(([type, icon, label]) => (
             <label key={type}
               className={`d-flex align-items-center gap-2 px-3 py-2 rounded-3 border ${mediaType === type ? 'border-primary' : 'border-secondary-subtle'}`}
               style={{ cursor: 'pointer', background: mediaType === type ? 'var(--bs-primary-bg-subtle)' : '' }}>
