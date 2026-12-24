@@ -27,6 +27,8 @@
 | 11 | `supabase/sport-education-schema.sql` | Creates sport-education tables (courses, enrollments, exams). |
 | 12 | `supabase/ofa-courses-seed.sql` | Seeds Olufunke Football Academy and SportBridge courses. Requires step 11. |
 | 13 | `supabase/welcome-message-trigger.sql` | Sends welcome notification on new user signup. |
+| 14 | `supabase/FINAL-seed-60-users.sql` | Seeds 60 mixed demo users (20 players, 15 coaches, 10 agents, 10 analysts, 5 academies). All emails end in `@sportbridge.test`. Run STEP1-cleanup.sql first. |
+| 15 | `supabase/seed-demo-photos.sql` | Seeds avatar URLs and media assets for demo accounts only (`@sportbridge.test` / `@sportbridge.demo`). Safe to re-run — DELETE is scoped to `seed/%` paths on demo accounts. |
 
 ---
 

@@ -523,16 +523,6 @@
     ],
     "2.4 Deferred basketball enablement: when the user says basketball is live again, add `BasketballDemoSeeder` back to `DatabaseSeeder` (and keep `DemoCredentialsSeeder`'s basketball accounts), re-run `db:fresh-all --seed`, and verify basketball rows and logins the same way. Not part of this pass. _Requirements: 1.2_": [
       {
-        "executionId": "c5af2b3a-77f6-4d33-8237-8c72addcead6",
-        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
-        "timestamp": 1797924711592
-      },
-      {
-        "executionId": "d7f78a79-843c-4380-86aa-839960f79dbb",
-        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
-        "timestamp": 1797925911781
-      },
-      {
         "executionId": "d7f78a79-843c-4380-86aa-839960f79dbb",
         "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
         "timestamp": 1797925923776
@@ -566,6 +556,21 @@
         "executionId": "9e89bb78-8118-4f69-9468-7a8bb6af9fb8",
         "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
         "timestamp": 1798060079117
+      },
+      {
+        "executionId": "f910e211-5ff7-47ac-92d5-2daaff5e4b98",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1798135193910
+      },
+      {
+        "executionId": "139524f1-4fb4-4ccb-8761-841abd523ca4",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1798136793641
+      },
+      {
+        "executionId": "c1062194-bf73-45cd-a2ce-ef6bbe6b6143",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1798139249738
       }
     ]
   }
