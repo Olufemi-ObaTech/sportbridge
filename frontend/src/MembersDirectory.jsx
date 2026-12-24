@@ -655,7 +655,16 @@ function ClubProfile({ supabase, member, academy, user, profile, onBack, onSignu
         <div className="col-12 col-md-8">
 
           {/* Header card */}
-          <div className="card p-4 mb-4">
+          <div className="card overflow-hidden mb-4">
+            {member.cover_image_path && (
+              <img
+                src={getStorageUrl(member.cover_image_path) || member.cover_image_path}
+                alt={member.name}
+                style={{ width: '100%', height: 160, objectFit: 'cover' }}
+                onError={e => { e.target.style.display = 'none' }}
+              />
+            )}
+            <div className="p-4">
             <div className="d-flex gap-4 align-items-start mb-4">
               <RoleAvatar role="academy" size={88} name={member.name} photoUrl={member.logo_path || profile?.avatar_path || null} />
               <div className="flex-grow-1 min-w-0">
@@ -715,6 +724,7 @@ function ClubProfile({ supabase, member, academy, user, profile, onBack, onSignu
                   )}
                 </div>
               </div>
+            </div>
             </div>
           </div>
 
@@ -1030,7 +1040,7 @@ export default function MembersDirectory({ supabase, user, onSignup, onBack, ini
 
       // Clubs — include active and null status
       supabase.from('clubs')
-        .select('id,name,country,about,website,sports,status,verified_badge,owner_id')
+        .select('id,name,slug,country,about,website,sports,status,verified_badge,owner_id,logo_path,cover_image_path')
         .order('name'),
 
       // Profiles — all roles except super_admin

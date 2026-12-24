@@ -189,7 +189,7 @@ function CommunityProfilesSection({ supabase, user, viewerVerified, onSignup, on
 
       // Public academies via clubs
       supabase.from('clubs')
-        .select('id, name, country, verified_badge, owner_id')
+        .select('id, name, country, verified_badge, owner_id, logo_path, cover_image_path')
         .eq('status', 'active')
         .limit(24),
     ]).then(([
@@ -282,7 +282,7 @@ function CommunityProfilesSection({ supabase, user, viewerVerified, onSignup, on
           sub3:     null,
           role:     'academy',
           verified: ac.verified_badge,
-          photoUrl: null,
+          photoUrl: storageUrl(supabase, ac.logo_path) || null,
           onClick:  onMemberClick ? () => onMemberClick('academy', ac) : null,
           cta:      'View profile →',
         }))
