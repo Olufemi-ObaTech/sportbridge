@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from 'react'
 import ReportProfileButton from './ReportProfileButton.jsx'
 import VerifiedBadge from './VerifiedBadge.jsx'
+import AiScoutReport from './AiScoutReport.jsx'
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
 
@@ -149,6 +150,10 @@ export default function PlayerProfile({ playerId, supabase, user, onBack, onSign
   const [unlocking,      setUnlocking]      = useState(false)
   const [viewerVerified, setViewerVerified] = useState(false)
   const [unlockError,    setUnlockError]    = useState('')
+  const [aiReport,       setAiReport]       = useState(null)
+  const [aiLoading,      setAiLoading]      = useState(false)
+  const [aiError,        setAiError]        = useState('')
+  const [aiVideoUrl,     setAiVideoUrl]     = useState('')
 
   useEffect(() => {
     if (!supabase || !playerId) { setLoading(false); return }
@@ -235,6 +240,38 @@ export default function PlayerProfile({ playerId, supabase, user, onBack, onSign
   )
 
   const stats     = player.stats ?? {}
+  const runAiScout = async (videoUrl) => {
+    setAiLoading(true)
+    setAiError('')
+    setAiVideoUrl(videoUrl)
+    try {
+      const secret = import.meta.env.VITE_NOTIFY_SECRET || ''
+      const res = await fetch('/api/ai-scout', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(secret ? { 'x-notify-secret': secret } : {}),
+        },
+        body: JSON.stringify({
+          videoUrl,
+          playerId:    player?.id,
+          playerName:  player?.display_name || player?.full_name,
+          position:    player?.position,
+          age:         player?.age,
+          nationality: player?.nationality,
+          stats:       player?.stats,
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok || !data.report) throw new Error(data.error || 'Analysis failed')
+      setAiReport(data.report)
+    } catch (err) {
+      setAiError(err.message || 'AI Scout analysis failed. Please try again.')
+    } finally {
+      setAiLoading(false)
+    }
+  }
+
   const achList   = player.achievements_data ?? []
   const photoUrls = media.filter((m) => m.asset_type === 'image').map((m) => m.storage_path || m.external_url).filter(Boolean)
   const videos    = media.filter((m) => m.asset_type === 'video' || m.asset_type === 'youtube')
@@ -612,9 +649,27 @@ export default function PlayerProfile({ playerId, supabase, user, onBack, onSign
                     {list.length === 0
                       ? <p className="text-muted small">No {vtLabel.toLowerCase()} uploaded yet.</p>
                       : list.map((v) => (
-                        <VideoPlayer key={v.id} src={v.storage_path || v.external_url}
-                          title={v.title || vtLabel} hash={v.file_hash}
-                          watermark={v.created_at ? new Date(v.created_at).toLocaleDateString() : null} />
+                        <div key={v.id} className="mb-3">
+                          <VideoPlayer src={v.storage_path || v.external_url}
+                            title={v.title || vtLabel} hash={v.file_hash}
+                            watermark={v.created_at ? new Date(v.created_at).toLocaleDateString() : null} />
+                          <div className="d-flex gap-2 mt-2 flex-wrap">
+                            <button
+                              className="btn btn-sm d-flex align-items-center gap-1 rounded-pill px-3"
+                              style={{ background: 'linear-gradient(135deg,#2F7DF0,#071a3d)', color:'#fff', fontSize:12 }}
+                              onClick={() => runAiScout(v.external_url || v.storage_path || '')}
+                              disabled={aiLoading}
+                              title="Analyse this video with International AI Scout"
+                            >
+                              {aiLoading && aiVideoUrl === (v.external_url || v.storage_path)
+                                ? <><span className="spinner-border spinner-border-sm" style={{width:12,height:12}} />Analysing…</>
+                                : <><i className="bi bi-robot" />AI Scout This Video</>}
+                            </button>
+                            {aiError && aiVideoUrl === (v.external_url || v.storage_path) && (
+                              <span className="text-danger small align-self-center">{aiError}</span>
+                            )}
+                          </div>
+                        </div>
                       ))}
                   </div>
                 )
@@ -813,6 +868,18 @@ export default function PlayerProfile({ playerId, supabase, user, onBack, onSign
         </button>
       </div>
       <div className="d-lg-none" style={{ height: 72 }} />
+
+      {aiReport && (
+        <AiScoutReport
+          report={aiReport}
+          playerName={player?.display_name}
+          videoUrl={aiVideoUrl}
+          supabase={supabase}
+          user={user}
+          onClose={() => setAiReport(null)}
+          onShare={(r) => console.info('[AI Scout] Report saved:', r.overall_score)}
+        />
+      )}
     </div>
   )
 }
