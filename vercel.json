@@ -24,9 +24,5 @@
         { "key": "Permissions-Policy",      "value": "camera=(), microphone=(), geolocation=(), payment=()" }
       ]
     }
-  ],
-  "env": {
-    "VITE_SUPABASE_URL":      "https://qnueqhlxmtkvecppygrk.supabase.co"
-  },
-  "_comment_anon_key": "Set VITE_SUPABASE_ANON_KEY in Vercel Dashboard > Settings > Environment Variables — do not commit it here. The hardcoded fallback in frontend/src/lib/supabase.js ensures the build still works without it."
+  ]
 }
