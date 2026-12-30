@@ -1,4 +1,4 @@
-﻿/**
+/**
  * PlayerProfile.jsx — Full player profile: 6 tabs, right sidebar.
  * Upgraded with Overview tab, Career Timeline, Stats bars, Profile completeness.
  */
@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react'
 import ReportProfileButton from './ReportProfileButton.jsx'
 import VerifiedBadge from './VerifiedBadge.jsx'
 import AiScoutReport from './AiScoutReport.jsx'
+import { analysePlayerVideo } from './lib/aiScout.js'
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
 
@@ -65,8 +66,67 @@ function StatRow({ label, value, bar, barMax }) {
   )
 }
 
+// ── YouTube URL helpers ───────────────────────────────────────────────────────
+function extractYouTubeId(url) {
+  if (!url) return null
+  // Handles: youtu.be/ID, youtube.com/watch?v=ID, youtube.com/embed/ID,
+  //          youtube.com/shorts/ID, m.youtube.com/watch?v=ID
+  const patterns = [
+    /(?:youtu\.be\/)([A-Za-z0-9_-]{11})/,
+    /(?:youtube\.com\/(?:watch\?.*v=|embed\/|shorts\/|v\/))([A-Za-z0-9_-]{11})/,
+  ]
+  for (const re of patterns) {
+    const m = url.match(re)
+    if (m) return m[1]
+  }
+  return null
+}
+
+function isYouTubeUrl(url) {
+  return Boolean(extractYouTubeId(url))
+}
+
+// ── YouTube embed player ──────────────────────────────────────────────────────
+function YouTubePlayer({ url, title, watermark }) {
+  const videoId = extractYouTubeId(url)
+  if (!videoId) return null
+  return (
+    <div className="position-relative rounded overflow-hidden mb-3"
+      style={{ aspectRatio: '16/9', background: '#000' }}>
+      <iframe
+        src={`https://www.youtube.com/embed/${videoId}?rel=0&modestbranding=1`}
+        title={title || 'YouTube video'}
+        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+        allowFullScreen
+        className="w-100 h-100"
+        style={{ border: 'none', display: 'block' }}
+        loading="lazy"
+      />
+      {watermark && (
+        <div className="position-absolute bottom-0 start-0 px-2 py-1 small"
+          style={{ background: 'rgba(0,0,0,.55)', color: 'rgba(255,255,255,.7)', fontSize: 10, pointerEvents: 'none', userSelect: 'none' }}>
+          <i className="bi bi-youtube me-1 text-danger" />SportBridge · {watermark}
+        </div>
+      )}
+    </div>
+  )
+}
+
 function VideoPlayer({ src, title, hash, watermark }) {
   const ref = useRef(null)
+  // Detect YouTube URLs and render iframe embed instead of <video>
+  if (isYouTubeUrl(src)) {
+    return (
+      <>
+        <YouTubePlayer url={src} title={title} watermark={watermark} />
+        {hash && (
+          <div className="small text-muted mt-1" style={{ fontFamily: 'monospace', fontSize: 10 }}>
+            SHA-256: {hash.slice(0, 16)}…
+          </div>
+        )}
+      </>
+    )
+  }
   return (
     <div className="position-relative rounded overflow-hidden mb-3"
       style={{ background: '#000', aspectRatio: '16/9' }}>
@@ -81,6 +141,116 @@ function VideoPlayer({ src, title, hash, watermark }) {
       {hash && (
         <div className="small text-muted mt-1" style={{ fontFamily: 'monospace', fontSize: 10 }}>
           SHA-256: {hash.slice(0, 16)}…
+        </div>
+      )}
+    </div>
+  )
+}
+
+function VideosTab({ player, videos, aiLoading, aiVideoUrl, aiError, runAiScout }) {
+  const youtubeSocial = player.youtube_url && isYouTubeUrl(player.youtube_url)
+    ? [{ id: 'yt-social', external_url: player.youtube_url, asset_type: 'youtube', video_kind: 'highlight', title: 'YouTube Channel', file_hash: null, created_at: null }]
+    : []
+  const allVideos = [...videos, ...youtubeSocial.filter((youtube) => !videos.some((video) => video.external_url === youtube.external_url))]
+
+  return (
+    <div>
+      {allVideos.some((video) => isYouTubeUrl(video.external_url)) && (
+        <div className="alert d-flex gap-2 align-items-start mb-4"
+          style={{ background: 'rgba(255,0,0,.06)', border: '1.5px solid rgba(255,0,0,.2)', borderRadius: 12 }}>
+          <i className="bi bi-youtube text-danger flex-shrink-0 mt-1" style={{ fontSize: 18 }} />
+          <div className="small">
+            <strong>YouTube videos load below.</strong> The <strong>🤖 International AI Scout</strong> button on a YouTube video
+            triggers an instant AI scouting report. If you have set a <strong>VITE_GEMINI_API_KEY</strong> environment variable,
+            it upgrades to full Google Gemini AI visual analysis of the video.
+          </div>
+        </div>
+      )}
+
+      {['highlight', 'full_match', 'training'].map((videoType) => {
+        const typeLabel = { highlight: 'Highlights / YouTube', full_match: 'Full Match (uncut)', training: 'Training Clip' }[videoType]
+        const typedVideos = allVideos.filter((video) => video.video_kind === videoType || (videoType === 'highlight' && video.asset_type === 'youtube'))
+        const list = typedVideos.length ? typedVideos : (videoType === 'highlight' ? allVideos.filter((video) => video.asset_type !== 'document') : [])
+
+        return (
+          <div key={videoType} className="mb-5">
+            <h3 className="h6 fw-bold mb-3 d-flex align-items-center gap-2">
+              <i className="bi bi-play-circle text-primary" />{typeLabel}
+              {videoType === 'full_match' && <span className="badge text-bg-primary" style={{ fontSize: 10 }}>Required for Verification</span>}
+              {list.some((video) => isYouTubeUrl(video.external_url)) && <span className="badge text-bg-danger" style={{ fontSize: 10 }}><i className="bi bi-youtube me-1" />YouTube</span>}
+            </h3>
+            {list.length === 0 ? (
+              <div className="text-muted small p-3 rounded" style={{ background: 'var(--bs-secondary-bg)' }}>
+                No {typeLabel.toLowerCase()} uploaded yet.
+                {videoType === 'highlight' && player.youtube_url && (
+                  <span className="ms-2">
+                    <a href={player.youtube_url} target="_blank" rel="noopener noreferrer" className="text-danger">
+                      <i className="bi bi-youtube me-1" />View YouTube channel
+                    </a>
+                  </span>
+                )}
+              </div>
+            ) : list.map((video) => {
+              const videoSrc = video.external_url || video.storage_path || ''
+              const isYoutube = isYouTubeUrl(videoSrc)
+              return (
+                <div key={video.id} className="mb-4">
+                  <VideoPlayer
+                    src={videoSrc}
+                    title={video.title || typeLabel}
+                    hash={video.file_hash}
+                    watermark={video.created_at ? new Date(video.created_at).toLocaleDateString() : null}
+                  />
+                  <div className="d-flex flex-wrap align-items-center gap-2 mb-2">
+                    {isYoutube && (
+                      <a href={videoSrc} target="_blank" rel="noopener noreferrer"
+                        className="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1" style={{ fontSize: 11 }}>
+                        <i className="bi bi-youtube" />Open on YouTube
+                      </a>
+                    )}
+                    {video.title && <span className="small text-muted">{video.title}</span>}
+                    {video.file_hash && <span className="badge text-bg-light border font-monospace" style={{ fontSize: 9 }}>SHA-256: {video.file_hash.slice(0, 12)}…</span>}
+                  </div>
+                  <div className="d-flex align-items-center gap-2 flex-wrap">
+                    <button
+                      className="btn btn-sm d-inline-flex align-items-center gap-2 rounded-pill fw-semibold"
+                      style={{ background: 'linear-gradient(135deg,#071a3d,#2F7DF0)', color: '#fff', fontSize: 12, padding: '5px 16px' }}
+                      onClick={() => runAiScout(videoSrc)}
+                      disabled={aiLoading}
+                      title={isYoutube ? 'Analyse YouTube video with International AI Scout (Gemini AI if key set)' : 'Analyse with International AI Scout'}
+                    >
+                      {aiLoading && aiVideoUrl === videoSrc
+                        ? <><span className="spinner-border spinner-border-sm" style={{ width: 11, height: 11 }} />Analysing…</>
+                        : <><i className="bi bi-robot" />International AI Scout{isYoutube ? ' (YouTube)' : ''}</>}
+                    </button>
+                    {isYoutube && !aiLoading && (
+                      <span className="small text-muted d-flex align-items-center gap-1" style={{ fontSize: 11 }}>
+                        <i className="bi bi-info-circle" />
+                        {import.meta.env.VITE_GEMINI_API_KEY ? '✨ Gemini AI active' : 'Smart Analysis mode'}
+                      </span>
+                    )}
+                    {aiError && aiVideoUrl === videoSrc && <span className="text-danger small align-self-center">{aiError}</span>}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )
+      })}
+
+      {allVideos.length === 0 && (
+        <div className="card p-5 text-center text-muted">
+          <i className="bi bi-camera-video fs-1 d-block mb-3" style={{ opacity: 0.3 }} />
+          <p className="fw-semibold mb-1">No videos uploaded yet</p>
+          <p className="small mb-0">At least one full-match video is required for verification.</p>
+          {player.youtube_url && (
+            <div className="mt-3">
+              <a href={player.youtube_url} target="_blank" rel="noopener noreferrer"
+                className="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-2">
+                <i className="bi bi-youtube" />View YouTube channel
+              </a>
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -245,26 +415,18 @@ export default function PlayerProfile({ playerId, supabase, user, onBack, onSign
     setAiError('')
     setAiVideoUrl(videoUrl)
     try {
-      const secret = import.meta.env.VITE_NOTIFY_SECRET || ''
-      const res = await fetch('/api/ai-scout', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(secret ? { 'x-notify-secret': secret } : {}),
-        },
-        body: JSON.stringify({
-          videoUrl,
-          playerId:    player?.id,
-          playerName:  player?.display_name || player?.full_name,
-          position:    player?.position,
-          age:         player?.age,
-          nationality: player?.nationality,
-          stats:       player?.stats,
-        }),
+      // analysePlayerVideo runs Smart Analysis in the browser — no server needed.
+      // Automatically upgrades to Gemini if VITE_GEMINI_API_KEY is set in .env.
+      const report = await analysePlayerVideo({
+        videoUrl,
+        playerId:    player?.id,
+        playerName:  player?.display_name || player?.full_name,
+        position:    player?.position,
+        age:         player?.age,
+        nationality: player?.nationality,
+        stats:       player?.stats,
       })
-      const data = await res.json()
-      if (!res.ok || !data.report) throw new Error(data.error || 'Analysis failed')
-      setAiReport(data.report)
+      setAiReport(report)
     } catch (err) {
       setAiError(err.message || 'AI Scout analysis failed. Please try again.')
     } finally {
@@ -633,57 +795,17 @@ export default function PlayerProfile({ playerId, supabase, user, onBack, onSign
             </div>
           )}
 
-          {/* Tab: Videos */}
+          {/* Tab: Videos — includes YouTube links from social profile + media_assets */}
           {activeTab === 'videos' && (
-            <div>
-              {['highlight', 'full_match', 'training'].map((vtype) => {
-                const vtLabel = { highlight: '90 sec Highlights', full_match: 'Full Match (uncut)', training: 'Training Clip' }[vtype]
-                const vtVids  = videos.filter((v) => v.video_kind === vtype)
-                const list    = vtVids.length ? vtVids : (vtype === 'highlight' ? videos : [])
-                return (
-                  <div key={vtype} className="mb-4">
-                    <h3 className="h6 fw-bold mb-3 d-flex align-items-center gap-2">
-                      <i className="bi bi-play-circle text-primary" />{vtLabel}
-                      {vtype === 'full_match' && <span className="badge text-bg-primary" style={{ fontSize: 10 }}>Required for Verification</span>}
-                    </h3>
-                    {list.length === 0
-                      ? <p className="text-muted small">No {vtLabel.toLowerCase()} uploaded yet.</p>
-                      : list.map((v) => (
-                        <div key={v.id} className="mb-3">
-                          <VideoPlayer src={v.storage_path || v.external_url}
-                            title={v.title || vtLabel} hash={v.file_hash}
-                            watermark={v.created_at ? new Date(v.created_at).toLocaleDateString() : null} />
-                          <div className="d-flex gap-2 mt-2 flex-wrap">
-                            <button
-                              className="btn btn-sm d-flex align-items-center gap-1 rounded-pill px-3"
-                              style={{ background: 'linear-gradient(135deg,#2F7DF0,#071a3d)', color:'#fff', fontSize:12 }}
-                              onClick={() => runAiScout(v.external_url || v.storage_path || '')}
-                              disabled={aiLoading}
-                              title="Analyse this video with International AI Scout"
-                            >
-                              {aiLoading && aiVideoUrl === (v.external_url || v.storage_path)
-                                ? <><span className="spinner-border spinner-border-sm" style={{width:12,height:12}} />Analysing…</>
-                                : <><i className="bi bi-robot" />AI Scout This Video</>}
-                            </button>
-                            {aiError && aiVideoUrl === (v.external_url || v.storage_path) && (
-                              <span className="text-danger small align-self-center">{aiError}</span>
-                            )}
-                          </div>
-                        </div>
-                      ))}
-                  </div>
-                )
-              })}
-              {videos.length === 0 && (
-                <div className="card p-5 text-center text-muted">
-                  <i className="bi bi-camera-video fs-1 d-block mb-3" style={{ opacity: 0.3 }} />
-                  <p className="fw-semibold mb-1">No videos uploaded yet</p>
-                  <p className="small">At least one full-match video is required for verification.</p>
-                </div>
-              )}
-            </div>
+            <VideosTab
+              player={player}
+              videos={videos}
+              aiLoading={aiLoading}
+              aiVideoUrl={aiVideoUrl}
+              aiError={aiError}
+              runAiScout={runAiScout}
+            />
           )}
-
           {/* Tab: Achievements */}
           {activeTab === 'achievements' && (
             <div>
@@ -869,15 +991,15 @@ export default function PlayerProfile({ playerId, supabase, user, onBack, onSign
       </div>
       <div className="d-lg-none" style={{ height: 72 }} />
 
+      {/* ── AI Scout Report Modal ── */}
       {aiReport && (
         <AiScoutReport
           report={aiReport}
-          playerName={player?.display_name}
           videoUrl={aiVideoUrl}
           supabase={supabase}
           user={user}
-          onClose={() => setAiReport(null)}
-          onShare={(r) => console.info('[AI Scout] Report saved:', r.overall_score)}
+          onClose={() => { setAiReport(null); setAiError('') }}
+          onShare={(r) => console.info('[AI Scout] saved:', r.overall_score)}
         />
       )}
     </div>

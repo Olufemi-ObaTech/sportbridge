@@ -31,11 +31,16 @@ export default function PlayerRosterPage({ supabase, user }) {
   const loadRosters = useCallback(async () => {
     if (!supabase || !user) return
     setLoading(true)
-    const { data } = await supabase.from('player_rosters')
-      .select('id,name,description,is_private,created_at')
-      .eq('owner_id', user.id).order('created_at',{ ascending:false })
-    setRosters(data ?? [])
-    setLoading(false)
+    setError('')
+    try {
+      const { data, error: loadError } = await supabase.from('player_rosters')
+        .select('id,name,description,is_private,created_at')
+        .eq('owner_id', user.id).order('created_at',{ ascending:false })
+      if (loadError) { setError(`Could not load rosters: ${loadError.message}`); return }
+      setRosters(data ?? [])
+    } finally {
+      setLoading(false)
+    }
   }, [supabase, user])
 
   useEffect(() => { loadRosters() }, [loadRosters])
@@ -45,15 +50,17 @@ export default function PlayerRosterPage({ supabase, user }) {
     if (!supabase) return
 
     // Load members (players)
-    const { data: memberData } = await supabase.from('roster_members')
-      .select('id,notes,added_at,player_id,players:players!player_id(id,display_name,position,country,availability)')
+    const { data: memberData, error: memberError } = await supabase.from('roster_members')
+      .select('id,notes,added_at,player_id,players:players!roster_members_player_id_fkey(id,display_name,position,country,availability)')
       .eq('roster_id', roster.id).order('added_at')
+    if (memberError) { setError(`Could not load roster members: ${memberError.message}`); return }
     setMembers(memberData ?? [])
 
     // Load media
-    const { data: mediaData } = await supabase.from('roster_media')
+    const { data: mediaData, error: mediaError } = await supabase.from('roster_media')
       .select('id,asset_type,url,title,created_at,player_id')
       .eq('roster_id', roster.id).order('created_at',{ ascending:false })
+    if (mediaError) { setError(`Could not load roster media: ${mediaError.message}`); return }
     setMedia(mediaData ?? [])
   }
 
@@ -76,12 +83,17 @@ export default function PlayerRosterPage({ supabase, user }) {
   const searchPlayers = async () => {
     if (!playerSearch.trim()) return
     setSearching(true)
-    const { data } = await supabase.from('players')
-      .select('id,display_name,position,country,profile_id')
-      .ilike('display_name', `%${playerSearch.trim()}%`)
-      .limit(10)
-    setPlayerResults(data ?? [])
-    setSearching(false)
+    setError('')
+    try {
+      const { data, error: searchError } = await supabase.from('players')
+        .select('id,display_name,position,country,profile_id')
+        .ilike('display_name', `%${playerSearch.trim()}%`)
+        .limit(10)
+      if (searchError) { setError(`Could not search players: ${searchError.message}`); return }
+      setPlayerResults(data ?? [])
+    } finally {
+      setSearching(false)
+    }
   }
 
   const addPlayer = async (player) => {
@@ -95,7 +107,8 @@ export default function PlayerRosterPage({ supabase, user }) {
   }
 
   const removePlayer = async (memberId) => {
-    await supabase.from('roster_members').delete().eq('id', memberId)
+    const { error: deleteError } = await supabase.from('roster_members').delete().eq('id', memberId)
+    if (deleteError) { setError(`Could not remove player: ${deleteError.message}`); return }
     setMembers(prev => prev.filter(m => m.id !== memberId))
     setNotice('Player removed.')
   }
@@ -104,20 +117,27 @@ export default function PlayerRosterPage({ supabase, user }) {
     const files = Array.from(e.target.files || [])
     if (!files.length) return
     setUploading(true)
+    setError('')
+    const failures = []
     for (const file of files) {
       const ext = file.name.split('.').pop()
       const path = `rosters/${user.id}/${activeRoster.id}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`
       const { data: upData, error: upErr } = await supabase.storage
         .from('public-media').upload(path, file, { contentType: file.type, upsert: false })
-      if (upErr) { setError(upErr.message); continue }
+      if (upErr) { failures.push(`${file.name}: ${upErr.message}`); continue }
       const { data: urlData } = supabase.storage.from('public-media').getPublicUrl(upData.path)
-      await supabase.from('roster_media').insert({
+      const { error: mediaError } = await supabase.from('roster_media').insert({
         roster_id: activeRoster.id, uploaded_by: user.id,
         asset_type: assetType, url: urlData.publicUrl, title: file.name,
       })
+      if (mediaError) failures.push(`${file.name}: ${mediaError.message}`)
     }
     setUploading(false)
-    setNotice('✅ Files uploaded!')
+    if (failures.length) {
+      setError(`Some files could not be saved: ${failures.join('; ')}`)
+    } else {
+      setNotice('✅ Files uploaded!')
+    }
     loadRosterDetail(activeRoster)
   }
 

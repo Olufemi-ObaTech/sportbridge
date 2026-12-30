@@ -11,6 +11,12 @@
 
 import { useEffect, useRef, useState, useCallback } from 'react'
 import { sendNotification } from './lib/notify'
+import { blockContactInfo } from './lib/uploadGuards'
+
+// ── Minor age groups (U13, U15, U17) ──────────────────────────────────────────
+const MINOR_AGE_GROUPS = new Set(['U13', 'U15', 'U17'])
+// Adult roles that cannot initiate messages to minors
+const ADULT_NON_ADMIN_ROLES = new Set(['agent', 'coach', 'academy', 'sports_analyst'])
 
 function timeAgo(isoString) {
   if (!isoString) return ''
@@ -55,10 +61,27 @@ export default function InboxPage({ supabase, user, onSignup, startConvWith, onC
   const [newRecipResult, setNewRecipResult] = useState(null)
   const [searchingRecip, setSearchingRecip] = useState(false)
   const [adminId,        setAdminId]        = useState(null) // admin user id for unverified users
+  const [minorCheck,     setMinorCheck]     = useState({ conversationId: null, status: 'idle', error: '' })
   const msgEndRef = useRef(null)
 
   // isUnverified — can only message admin
   const isUnverified = !viewerVerified
+  const getOther = useCallback((conv) => {
+    if (!conv) return null
+    const otherId = conv.initiator_id === user?.id ? conv.recipient_id : conv.initiator_id
+    return profileMap[otherId] ?? { id: otherId, full_name: 'SportBridge member', role: 'player' }
+  }, [profileMap, user?.id])
+  const otherParty = getOther(activeConv)
+  const senderRole = profileMap[user?.id]?.role
+  const requiresMinorCheck = Boolean(
+    activeConv
+    && (!senderRole || ADULT_NON_ADMIN_ROLES.has(senderRole))
+    && otherParty?.role === 'player'
+  )
+  const currentMinorCheck = minorCheck.conversationId === activeConv?.id ? minorCheck : null
+  const minorBlock = currentMinorCheck?.status === 'blocked'
+  const minorCheckPending = requiresMinorCheck && (!currentMinorCheck || currentMinorCheck.status === 'idle' || currentMinorCheck.status === 'checking')
+  const minorCheckError = requiresMinorCheck && currentMinorCheck?.status === 'error' ? currentMinorCheck.error : ''
 
   // ── Load conversations (flat — no FK joins) ────────────────────────────
   const loadConversations = useCallback(async () => {
@@ -129,8 +152,6 @@ export default function InboxPage({ supabase, user, onSignup, startConvWith, onC
         onConvStarted?.()
         return
       }
-
-      // Create new conversation
       const { data: newConv, error: ce } = await supabase
         .from('conversations')
         .insert({
@@ -168,8 +189,52 @@ export default function InboxPage({ supabase, user, onSignup, startConvWith, onC
 
   // ── Load messages ──────────────────────────────────────────────────────
   useEffect(() => {
-    if (!supabase || !activeConv) return
+    if (!supabase || !activeConv || !user) {
+      setMinorCheck({ conversationId: null, status: 'idle', error: '' })
+      return
+    }
     let alive = true
+
+    const checkMinorBlock = async () => {
+      const other = getOther(activeConv)
+      const role = profileMap[user.id]?.role
+      if (!other?.id || !role) {
+        setMinorCheck({ conversationId: activeConv.id, status: 'error', error: 'Could not verify the account roles for this conversation. Messaging is disabled.' })
+        return
+      }
+      if (!ADULT_NON_ADMIN_ROLES.has(role) || other.role !== 'player') {
+        setMinorCheck({ conversationId: activeConv.id, status: 'clear', error: '' })
+        return
+      }
+
+      setMinorCheck({ conversationId: activeConv.id, status: 'checking', error: '' })
+      try {
+        const { data: playerRow, error: playerError } = await supabase
+          .from('players')
+          .select('age_group')
+          .eq('profile_id', other.id)
+          .maybeSingle()
+        if (playerError) throw playerError
+        if (!playerRow) throw new Error('No player age record was returned.')
+        if (alive) {
+          setMinorCheck({
+            conversationId: activeConv.id,
+            status: MINOR_AGE_GROUPS.has(playerRow.age_group) ? 'blocked' : 'clear',
+            error: '',
+          })
+        }
+      } catch (checkError) {
+        console.error('Could not verify recipient age before messaging.', checkError)
+        if (alive) {
+          setMinorCheck({
+            conversationId: activeConv.id,
+            status: 'error',
+            error: 'Could not verify this player’s age. Messaging is disabled until the profile can be checked.',
+          })
+        }
+      }
+    }
+    checkMinorBlock()
 
     const loadMessages = () => {
       supabase
@@ -190,24 +255,36 @@ export default function InboxPage({ supabase, user, onSignup, startConvWith, onC
     // Poll for new messages every 10 seconds
     const poll = setInterval(loadMessages, 10000)
     return () => { alive = false; clearInterval(poll) }
-  }, [supabase, activeConv, user])
+  }, [supabase, activeConv, user, profileMap, getOther])
 
   // Auto-scroll to bottom
   useEffect(() => {
     msgEndRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages])
 
-  const getOther = (conv) => {
-    if (!conv) return null
-    const otherId = conv.initiator_id === user.id ? conv.recipient_id : conv.initiator_id
-    return profileMap[otherId] ?? { id: otherId, full_name: 'SportBridge member', role: 'player' }
-  }
-
   // ── Send message ───────────────────────────────────────────────────────
   const sendMessage = async (e) => {
     e.preventDefault()
     const content = newMsg.trim()
     if (!content || !activeConv) return
+
+    // Fail closed until the recipient's age has been checked for adult professionals.
+    const verifiedMinorCheck = minorCheck.conversationId === activeConv.id ? minorCheck.status : 'idle'
+    if (requiresMinorCheck && verifiedMinorCheck !== 'clear' && verifiedMinorCheck !== 'blocked') {
+      setError('Messaging is disabled until the recipient’s age can be verified.')
+      return
+    }
+
+    // Adult-to-minor block
+    if (minorBlock) {
+      setError('Direct messaging with minor players is not permitted. Contact their guardian or club through the official tryout or job channel.')
+      return
+    }
+
+    // Contact-info guard — no phone numbers or emails in messages
+    const ciErr = blockContactInfo(content, 'Message')
+    if (ciErr) { setError(ciErr); return }
+
     setSending(true); setError('')
 
     const { data, error: err } = await supabase.from('messages').insert({
@@ -533,6 +610,20 @@ export default function InboxPage({ supabase, user, onSignup, startConvWith, onC
                 {/* Reply box */}
                 <div className="px-3 py-3 border-top">
                   {error && <div className="alert alert-danger py-2 small mb-2">{error}</div>}
+                  {minorBlock && (
+                    <div className="alert alert-warning py-2 small mb-2 d-flex align-items-center gap-2">
+                      <i className="bi bi-shield-exclamation flex-shrink-0" />
+                      <span>Direct messaging with minor players is not permitted. Contact their guardian or club through the official tryout or job channel.</span>
+                    </div>
+                  )}
+                  {minorCheckPending && (
+                    <div className="alert alert-info py-2 small mb-2">
+                      Checking recipient age before enabling messages…
+                    </div>
+                  )}
+                  {minorCheckError && (
+                    <div className="alert alert-danger py-2 small mb-2">{minorCheckError}</div>
+                  )}
                   <form onSubmit={sendMessage} className="d-flex gap-2 align-items-end">
                     <textarea
                       className="form-control"
@@ -543,10 +634,11 @@ export default function InboxPage({ supabase, user, onSignup, startConvWith, onC
                       maxLength={10000}
                       rows={2}
                       style={{ fontSize: 14, resize: 'none' }}
+                      disabled={minorBlock || minorCheckPending || Boolean(minorCheckError)}
                     />
                     <button className="btn btn-primary flex-shrink-0 d-flex align-items-center justify-content-center"
                       type="submit"
-                      disabled={sending || !newMsg.trim()}
+                      disabled={sending || !newMsg.trim() || minorBlock || minorCheckPending || Boolean(minorCheckError)}
                       style={{ width: 44, height: 44 }}>
                       {sending
                         ? <span className="spinner-border spinner-border-sm" />

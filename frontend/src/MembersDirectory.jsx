@@ -8,8 +8,9 @@
 import { useEffect, useState } from 'react'
 import ReportProfileButton from './ReportProfileButton.jsx'
 import VerifiedBadge from './VerifiedBadge.jsx'
-import { COUNTRIES, STAFF_ROLES, AGENT_TYPES, ANALYST_SPECIALISATIONS } from './lib/features.js'
-import { supabase, getStorageUrl } from './lib/supabase'
+import { STAFF_ROLES, AGENT_TYPES, ANALYST_SPECIALISATIONS } from './lib/features.js'
+import { CountryOptions } from './LocationOptions.jsx'
+import { getStorageUrl } from './lib/supabase'
 
 // ─── Role metadata ─────────────────────────────────────────────────────────────
 const ROLE_META = {
@@ -738,8 +739,8 @@ function ClubProfile({ supabase, member, academy, user, profile, onBack, onSignu
             </div>
           )}
 
-          {/* Location & Address */}
-          {(academy?.address || academy?.state || member.country) && (
+          {/* Public location only; direct contact details stay private. */}
+          {(academy?.state || member.country) && (
             <div className="card p-4 mb-4">
               <h2 className="h6 fw-bold mb-3" style={{ color: 'var(--fc-blue-700)' }}>
                 <i className="bi bi-geo-alt-fill me-2 text-primary" />Location
@@ -750,14 +751,8 @@ function ClubProfile({ supabase, member, academy, user, profile, onBack, onSignu
                   <i className="bi bi-geo-alt-fill" />
                 </div>
                 <div>
-                  {academy?.address && <div className="fw-semibold">{academy.address}</div>}
                   {academy?.state && <div className="text-muted small">{academy.state}{member.country ? `, ${member.country}` : ''}</div>}
                   {!academy?.state && member.country && <div className="text-muted small">{member.country}</div>}
-                  {academy?.phone && (
-                    <div className="small mt-1 text-muted">
-                      <i className="bi bi-telephone me-1" />Contact via SportBridge secure inbox only
-                    </div>
-                  )}
                 </div>
               </div>
             </div>
@@ -1045,12 +1040,12 @@ export default function MembersDirectory({ supabase, user, onSignup, onBack, ini
 
       // Profiles — all roles except super_admin
       supabase.from('profiles')
-        .select('id,email,full_name,role,verification_status,status,avatar_path,agent_type,leagues,sub_roles,country,city')
+        .select('id,full_name,role,verification_status,status,avatar_path,agent_type,leagues,sub_roles,country,city')
         .neq('role', 'super_admin'),
 
       // Academy profiles
       supabase.from('academy_profiles')
-        .select('id,user_id,club_id,country,state,address,phone,year_founded,sports,leagues,languages'),
+        .select('id,user_id,club_id,country,state,year_founded,sports,leagues,languages'),
     ]).then(([{ data: playerData }, { data: coachData }, { data: agentData }, { data: clubData }, { data: profData }, { data: acadData }]) => {
       // Build profile lookup by id
       const profMap = Object.fromEntries((profData ?? []).map((p) => [p.id, p]))
@@ -1334,7 +1329,7 @@ export default function MembersDirectory({ supabase, user, onSignup, onBack, ini
             <label className="form-label small fw-semibold mb-1" htmlFor="dir-country">Country / Nationality</label>
             <select id="dir-country" className="form-select form-select-sm" value={filterCountry} onChange={(e) => setFilterCountry(e.target.value)}>
               <option value="">— Any —</option>
-              {COUNTRIES.map((c) => <option key={c} value={c}>{c}</option>)}
+              <CountryOptions includeOther />
             </select>
           </div>
 

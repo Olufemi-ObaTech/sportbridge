@@ -5,8 +5,10 @@
  */
 
 import { useEffect, useRef, useState } from 'react'
-import { FOOTBALL_POSITIONS, AGE_GROUPS, REGIONS, STAFF_ROLES } from './lib/features'
+import { FOOTBALL_POSITIONS, AGE_GROUPS, STAFF_ROLES, formatMoney } from './lib/features'
+import { CityOptions } from './LocationOptions.jsx'
 import FeeSafetyNotice from './FeeSafetyNotice.jsx'
+import JobPostForm from './JobPostForm.jsx'
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
 function SkeletonCard() {
@@ -47,12 +49,36 @@ export default function JobsPage({ supabase, user, onSignup }) {
   const [applying,    setApplying]    = useState(null)   // job id currently being applied to
   const [applied,     setApplied]     = useState(new Set()) // job ids already applied
   const [error,       setError]       = useState('')
+  const [isAdmin,     setIsAdmin]     = useState(false)
+  const [editingJob,  setEditingJob]  = useState(null)
+  const [refreshKey,  setRefreshKey]  = useState(0)
   const drawerRef = useRef(null)
+
+  useEffect(() => {
+    let alive = true
+    if (!supabase || !user) { setIsAdmin(false); return () => { alive = false } }
+    supabase.from('profiles').select('role').eq('id', user.id).maybeSingle()
+      .then(({ data, error: profileError }) => {
+        if (!alive) return
+        if (profileError) console.warn('Could not verify job-board admin role:', profileError.message)
+        setIsAdmin(data?.role === 'super_admin' || data?.role === 'admin')
+      })
+    return () => { alive = false }
+  }, [supabase, user])
+
+  const closeJob = async (job) => {
+    if (!supabase || !window.confirm('Close this job listing? It will be removed from the public board.')) return
+    const { error: closeError } = await supabase.from('jobs').update({ status: 'closed' }).eq('id', job.id)
+    if (closeError) { setError(`Could not close the job: ${closeError.message}`); return }
+    setJobs((current) => current.filter((item) => item.id !== job.id))
+    setTotal((current) => current == null ? current : Math.max(0, current - 1))
+  }
 
   const handleApply = async (job) => {
     if (!user) { onSignup?.('player'); return }
     if (applied.has(job.id)) return
     if (!supabase) return
+    const authorId = job.posted_by_user_id || job.posted_by
     setError('')
     setApplying(job.id)
     const { error: applyError } = await supabase.from('applications').insert({
@@ -67,6 +93,37 @@ export default function JobsPage({ supabase, user, onSignup }) {
       return
     }
     setApplied((prev) => new Set([...prev, job.id]))
+    if (authorId && authorId !== user.id) {
+      try {
+        let { data: ec, error: conversationError } = await supabase.from('conversations')
+          .select('id')
+          .eq('initiator_id', user.id)
+          .eq('recipient_id', authorId)
+          .maybeSingle()
+        if (!ec && !conversationError) {
+          const reverse = await supabase.from('conversations')
+            .select('id')
+            .eq('initiator_id', authorId)
+            .eq('recipient_id', user.id)
+            .maybeSingle()
+          ec = reverse.data
+          conversationError = reverse.error
+        }
+        if (conversationError) throw conversationError
+        let cid = ec?.id
+        if (!cid) { const { data: nc, error: createError } = await supabase.from('conversations').insert({ initiator_id: user.id, recipient_id: authorId, subject: 'Application: ' + (job.title || 'Job'), last_message_at: new Date().toISOString() }).select('id').single(); if (createError) throw createError; cid = nc?.id }
+        if (cid) {
+          const { error: messageError } = await supabase.from('messages').insert({ conversation_id: cid, sender_id: user.id, content: 'Hello, I have applied for your position: ' + (job.title || 'Job Opportunity') + '.\n\nPosition: ' + (job.player_position || job.staff_role || 'Open') + '\nRegion: ' + (job.region || '') + '\n\nPlease view my verified SportBridge profile.' })
+          if (messageError) throw messageError
+          const { error: conversationUpdateError } = await supabase.from('conversations').update({ last_message_at: new Date().toISOString() }).eq('id', cid)
+          if (conversationUpdateError) throw conversationUpdateError
+          const { error: notificationError } = await supabase.from('notifications').insert({ user_id: authorId, notification_type: 'job_application', data: { message: 'New application for: ' + (job.title || 'your job'), job_id: job.id } })
+          if (notificationError) throw notificationError
+        }
+      } catch (notificationError) {
+        setError(`Your application was submitted, but we could not notify the job author: ${notificationError.message}`)
+      }
+    }
   }
 
   // close drawer on outside click / Escape
@@ -87,7 +144,7 @@ export default function JobsPage({ supabase, user, onSignup }) {
     const run = async () => {
       let q = supabase
         .from('jobs')
-        .select(`id, title, description, job_type, player_position, staff_role, age_group, region, country, nationality, work_type, budget, salary, free_agent_only, is_verified, status, created_at, club_id, posted_by_user_id, clubs(id, name, verified_badge, country, state, logo_path)`, { count: 'exact' })
+        .select(`id, title, description, job_type, player_position, staff_role, age_group, region, country, nationality, work_type, budget, salary, currency, free_agent_only, license_required, facility_pictures, club_cv_url, is_verified, status, created_at, club_id, posted_by, posted_by_user_id`, { count: 'exact' })
         .eq('status', 'open')
 
       if (filters.jobType)   q = q.eq('job_type', filters.jobType)
@@ -110,8 +167,12 @@ export default function JobsPage({ supabase, user, onSignup }) {
         setTotal(null)
         setError(`Could not load jobs: ${error.message}`)
       } else {
-        setJobs(data ?? [])
-        setTotal(count ?? data?.length ?? 0)
+        const rj = data ?? []
+        const cids = [...new Set(rj.map(j=>j.club_id).filter(Boolean))]
+        let cm = {}
+        if (cids.length > 0) { const { data: cr } = await supabase.from('clubs').select('id,name,verified_badge,country,logo_path').in('id',cids); (cr??[]).forEach(c=>{cm[c.id]=c}) }
+        setJobs(rj.map(j=>({...j,clubs:j.club_id?(cm[j.club_id]??null):null})))
+        setTotal(count ?? rj.length ?? 0)
       }
       setLoading(false)
     }
@@ -123,7 +184,7 @@ export default function JobsPage({ supabase, user, onSignup }) {
       setLoading(false)
     })
     return () => { alive = false }
-  }, [filters, sort, supabase])
+  }, [filters, sort, supabase, refreshKey])
 
   const upd = (field) => (val) => setFilters((f) => ({ ...f, [field]: val }))
   const reset = () => setFilters(BLANK)
@@ -170,7 +231,7 @@ export default function JobsPage({ supabase, user, onSignup }) {
       <div className="col-6 col-md-2 col-lg-2">
         <select className="form-select form-select-sm" value={filters.region} onChange={(e) => upd('region')(e.target.value)} aria-label="Region">
           <option value="">All regions</option>
-          {REGIONS.map((r) => <option key={r} value={r}>{r}</option>)}
+          <CityOptions />
         </select>
       </div>
       <div className="col-6 col-md-2 col-lg-2">
@@ -281,6 +342,7 @@ export default function JobsPage({ supabase, user, onSignup }) {
             // poster_profile removed (FK join causes ambiguous relationship error)
             // Use club.verified_badge for verification display
             const posterLabel = club?.name ?? 'SportBridge member'
+            const canManage = Boolean(user && (isAdmin || job.posted_by_user_id === user.id || job.posted_by === user.id))
 
             return (
               <div className="col" key={job.id}>
@@ -328,7 +390,7 @@ export default function JobsPage({ supabase, user, onSignup }) {
                     {job.country && <span><i className="bi bi-globe2 me-1" aria-hidden="true" />{job.country}</span>}
                     {job.nationality && <span><i className="bi bi-flag me-1" aria-hidden="true" />{job.nationality}</span>}
                     {job.work_type && <span><i className="bi bi-clock me-1" aria-hidden="true" />{job.work_type.replace(/_/g, ' ')}</span>}
-                    {pay > 0 && <span><i className="bi bi-cash me-1" aria-hidden="true" />₦{pay.toLocaleString()}/mo</span>}
+                    {pay > 0 && <span><i className="bi bi-cash me-1" aria-hidden="true" />{formatMoney(pay, job.currency || 'NGN')}/mo</span>}
                     <span><i className="bi bi-clock me-1" aria-hidden="true" />{new Date(job.created_at).toLocaleDateString()}</span>
                   </div>
 
@@ -337,7 +399,17 @@ export default function JobsPage({ supabase, user, onSignup }) {
                   </p>
 
                   <div className="mt-auto">
-                    {applied.has(job.id) ? (
+                    {canManage && (
+                      <div className="d-flex gap-2 mb-2">
+                        <button className="btn btn-outline-primary btn-sm flex-fill" type="button" onClick={() => setEditingJob(job)}>
+                          <i className="bi bi-pencil me-1" />Edit
+                        </button>
+                        <button className="btn btn-outline-danger btn-sm flex-fill" type="button" onClick={() => closeJob(job)}>
+                          <i className="bi bi-trash me-1" />Delete
+                        </button>
+                      </div>
+                    )}
+                    {user && (job.posted_by_user_id === user.id || job.posted_by === user.id) ? null : applied.has(job.id) ? (
                       <div className="btn btn-success btn-sm w-100 d-flex align-items-center justify-content-center gap-2" style={{ cursor: 'default' }}>
                         <i className="bi bi-check-circle-fill" aria-hidden="true" />Applied
                       </div>
@@ -355,6 +427,29 @@ export default function JobsPage({ supabase, user, onSignup }) {
                     )}
                   </div>
                 </article>
+                {editingJob?.id === job.id && (
+                  <div className="modal d-block" role="dialog" aria-modal="true" aria-label="Edit job listing" style={{ background: 'rgba(0,0,0,.55)', zIndex: 1080 }}>
+                    <div className="modal-dialog modal-lg modal-dialog-scrollable">
+                      <div className="modal-content">
+                        <div className="modal-header">
+                          <h2 className="modal-title h5">Edit job listing</h2>
+                          <button type="button" className="btn-close" aria-label="Close" onClick={() => setEditingJob(null)} />
+                        </div>
+                        <div className="modal-body">
+                          <JobPostForm
+                            key={editingJob.id}
+                            supabase={supabase}
+                            user={user}
+                            profile={{ role: 'academy', verification_status: 'verified' }}
+                            initialJob={editingJob}
+                            onCancel={() => setEditingJob(null)}
+                            onSaved={() => setRefreshKey((key) => key + 1)}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             )
           })}

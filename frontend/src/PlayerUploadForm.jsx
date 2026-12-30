@@ -45,6 +45,7 @@ export default function PlayerUploadForm({ supabase, user, player, onSaved }) {
   const [error,   setError]   = useState('')
   const [notice,  setNotice]  = useState('')
   const [progress,setProgress]= useState('')
+  const [ytUrl,   setYtUrl]   = useState('')
 
   // ── CV picker ─────────────────────────────────────────────────────────────
   const pickCv = async (e) => {
@@ -197,6 +198,14 @@ export default function PlayerUploadForm({ supabase, user, player, onSaved }) {
         results.push({ type: 'image', url: res.url })
       }
 
+      if (ytUrl && /youtu/.test(ytUrl)) {
+        await supabase.from('media_assets').upsert({
+          owner_id: user.id, player_id: player?.id ?? null,
+          asset_type: 'youtube', external_url: ytUrl.trim(),
+          video_kind: 'highlight', visibility: 'public', title: 'YouTube', sort_order: 99
+        })
+        results.push({ type: 'youtube', url: ytUrl })
+      }
       setProgress('')
       setNotice(`Upload complete! ${results.length} file${results.length !== 1 ? 's' : ''} uploaded successfully.`)
       setCv(null)
@@ -303,6 +312,17 @@ export default function PlayerUploadForm({ supabase, user, player, onSaved }) {
               {blockContactInfo(caption)}
             </div>
           )}
+        </Field>
+
+        {/* YouTube URL */}
+        <Field label="YouTube video link (optional)" hint="Paste a YouTube URL — it will appear in your Videos tab with AI Scout button." col="col-12">
+          <div className="input-group">
+            <span className="input-group-text bg-danger text-white border-0"><i className="bi bi-youtube" /></span>
+            <input className="form-control" type="url" placeholder="https://www.youtube.com/watch?v=..." value={ytUrl} onChange={e=>{setYtUrl(e.target.value.trim())}} />
+            {ytUrl && <button className="btn btn-outline-secondary" type="button" onClick={()=>setYtUrl('')}><i className="bi bi-x" /></button>}
+          </div>
+          {ytUrl && !/youtu/.test(ytUrl) && <div className="small text-danger mt-1">Not a valid YouTube URL.</div>}
+          {ytUrl && /youtu/.test(ytUrl) && <div className="small text-success mt-1"><i className="bi bi-check-circle-fill me-1" />Valid — will appear in Videos tab with AI Scout.</div>}
         </Field>
 
         {/* ── Images ───────────────────────────────────────────────────── */}

@@ -1,22 +1,26 @@
-﻿import { useEffect, useRef, useState } from 'react'
+﻿import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import './Auth.css'
-import Dashboard from './Dashboard.jsx'
-import FeedPage from './FeedPage.jsx'
-import InboxPage from './InboxPage.jsx'
-import MembersDirectory from './MembersDirectory.jsx'
-import GroupsPage from './GroupsPage.jsx'
-import ContactPage from './ContactPage.jsx'
+const Dashboard = lazy(() => import('./Dashboard.jsx'))
+const FeedPage = lazy(() => import('./FeedPage.jsx'))
+const InboxPage = lazy(() => import('./InboxPage.jsx'))
+const MembersDirectory = lazy(() => import('./MembersDirectory.jsx'))
+const GroupsPage = lazy(() => import('./GroupsPage.jsx'))
+const ContactPage = lazy(() => import('./ContactPage.jsx'))
 import NotificationPopup from './NotificationPopup.jsx'
-import SportEducationPage from './SportEducationPage.jsx'
-import PaymentPage from './PaymentPage.jsx'
-import PlayerProfile from './PlayerProfile.jsx'
-import PlayerSearch from './PlayerSearch.jsx'
-import JobsPage from './JobsPage.jsx'
-import TryoutsPage from './TryoutsPage.jsx'
-import RegisterForm from './RegisterForm.jsx'
-import ballImage from '../../public/img/fifa-world-cup-ball.avif'
-import footballImage from '../../public/img/football-stadium.jpg'
-import footballStandImage from '../../public/img/football-stadium1.jpg'
+const SportEducationPage = lazy(() => import('./SportEducationPage.jsx'))
+const PaymentPage = lazy(() => import('./PaymentPage.jsx'))
+const PlayerProfile = lazy(() => import('./PlayerProfile.jsx'))
+const PlayerSearch = lazy(() => import('./PlayerSearch.jsx'))
+const JobsPage = lazy(() => import('./JobsPage.jsx'))
+const TryoutsPage = lazy(() => import('./TryoutsPage.jsx'))
+const RegisterForm = lazy(() => import('./RegisterForm.jsx'))
+const PlayersInfoPage = lazy(() => import('./PlayersInfoPage.jsx'))
+const ScoutsAgentsPage = lazy(() => import('./ScoutsAgentsPage.jsx'))
+const AcademiesPage = lazy(() => import('./AcademiesPage.jsx'))
+const SafetyPage = lazy(() => import('./SafetyPage.jsx'))
+const PrivacyPolicyPage = lazy(() => import('./PrivacyPolicyPage.jsx'))
+const TermsOfServicePage = lazy(() => import('./TermsOfServicePage.jsx'))
+const ChildSafetyPage = lazy(() => import('./ChildSafetyPage.jsx'))
 import logoMark from '../../public/img/logo-mark.svg'
 import worldCupBallImage from '../../public/img/world-cup-ball.avif'
 import { supabase, getStorageUrl } from './lib/supabase'
@@ -39,6 +43,22 @@ const _SPORTS = BASKETBALL_ENABLED
   : [
       { value: 'football', label: 'Football', icon: 'bi-dribbble' },
     ]
+
+const VIEW_PATHS = {
+  home: '/',
+  'info-players': '/players',
+  'info-scouts': '/scouts-and-agents',
+  'info-academies': '/academies',
+  'info-safety': '/safety',
+  jobs: '/jobs',
+  tryouts: '/tryouts',
+  contact: '/contact',
+  privacy: '/privacy',
+  terms: '/terms',
+  'child-safety': '/child-safety',
+}
+const PATH_VIEWS = Object.fromEntries(Object.entries(VIEW_PATHS).map(([view, path]) => [path, view]))
+const getViewFromPath = (pathname) => PATH_VIEWS[pathname.replace(/\/+$/, '') || '/'] ?? 'home'
 
 const roleCards = [
   {
@@ -111,22 +131,6 @@ const worldClocks = [
   ['Lagos',    'Africa/Lagos'    ],
   ['Qatar',    'Asia/Qatar'      ],
 ]
-
-// ——— password strength ————————————————————————————————————————————————————————
-
-function passwordStrength(pw) {
-  if (!pw) return 0
-  let score = 0
-  if (pw.length >= 8)  score++
-  if (pw.length >= 12) score++
-  if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) score++
-  if (/\d/.test(pw))   score++
-  if (/[^A-Za-z0-9]/.test(pw)) score++
-  return Math.min(score, 4)
-}
-
-const _strengthLabel = ['', 'Weak', 'Fair', 'Good', 'Strong']
-const _strengthClass = ['', 'weak', 'fair', 'good', 'strong']
 
 // ─── Storage URL helper (delegates to supabase.js getStorageUrl) ─────────────
 function storageUrl(_supabaseClient, path, bucket = 'public-media') {
@@ -352,7 +356,7 @@ function CommunityProfilesSection({ supabase, user, viewerVerified, onSignup, on
           </p>
         </div>
         <div className="d-flex gap-2 flex-wrap">
-          <button className="btn btn-outline-primary btn-sm" type="button" onClick={onMemberClick}>
+          <button className="btn btn-outline-primary btn-sm" type="button" onClick={() => onMemberClick(null, null)}>
             <i className="bi bi-people me-1" />Browse directory
           </button>
           <button className="btn btn-primary btn-sm" type="button" onClick={() => onSignup('player')}>
@@ -530,10 +534,12 @@ function CommunityProfilesSection({ supabase, user, viewerVerified, onSignup, on
             <p className="text-muted small mb-0">Filter by position, age group, region and foot.</p>
           </div>
         </div>
-        <PlayerSearch
-          supabase={supabase}
-          onPlayerClick={(id) => { if (onPlayerClick) { onPlayerClick(id); window.scrollTo(0, 0) } }}
-        />
+        <Suspense fallback={<div className="text-center text-muted py-3" role="status">Loading player search…</div>}>
+          <PlayerSearch
+            supabase={supabase}
+            onPlayerClick={(id) => { if (onPlayerClick) { onPlayerClick(id); window.scrollTo(0, 0) } }}
+          />
+        </Suspense>
       </div>
     </>
   )
@@ -549,14 +555,8 @@ function AuthModal({ onClose, initialMode, initialRole }) {
   const [msgType, setMsgType]         = useState('error')       // 'error' | 'info'
   const [busy, setBusy]               = useState(false)
   const [showPw, setShowPw]           = useState(false)
-  const [pwValue, setPwValue]         = useState('')
-  const [confirmedEmail, _setConfirmedEmail] = useState('')
   const backdropRef                   = useRef(null)
   const firstInputRef                 = useRef(null)
-
-  const _strength = passwordStrength(pwValue)
-
-  // trap focus on open
   useEffect(() => {
     firstInputRef.current?.focus()
   }, [mode])
@@ -577,7 +577,6 @@ function AuthModal({ onClose, initialMode, initialRole }) {
 
   const switchMode = (next) => {
     clearMsg()
-    setPwValue('')
     setShowPw(false)
     setMode(next)
   }
@@ -960,7 +959,7 @@ The SportBridge Team`
 }
 
 function App() {
-  const [view,            setView]            = useState('home')
+  const [view,            setViewState]       = useState(() => getViewFromPath(window.location.pathname))
   const [selectedPlayerId,setSelectedPlayerId]= useState(null)
   const [selectedMember,  setSelectedMember]  = useState(null) // { type, item } for Members Directory
   const [inboxRecipient,  setInboxRecipient]  = useState(null)
@@ -982,6 +981,11 @@ function App() {
   const [languageMenuOpen,setLanguageMenuOpen]= useState(false)
   const [clockNow,        setClockNow]        = useState(() => new Date())
   const appRootRef = useRef(null)
+  const setView = useCallback((nextView) => {
+    setViewState(nextView)
+    const path = VIEW_PATHS[nextView] ?? '/'
+    if (window.location.pathname !== path) window.history.pushState({ view: nextView }, '', path)
+  }, [])
 
   const openSignup = (role = 'player') => {
     setAuthInitRole(role)
@@ -991,9 +995,68 @@ function App() {
 
   const openSignin = () => {
     setAuthInitMode('signin')
-    setAuthOpen(false) // force re-mount if already open
+    setAuthOpen(false)
     requestAnimationFrame(() => setAuthOpen(true))
   }
+
+  // Listen for SafetyPage internal navigation events
+  useEffect(() => {
+    const handler = (e) => { setView(e.detail); window.scrollTo(0, 0) }
+    window.addEventListener('sb-nav', handler)
+    return () => window.removeEventListener('sb-nav', handler)
+  }, [setView])
+
+  useEffect(() => {
+    const handlePopState = () => setViewState(getViewFromPath(window.location.pathname))
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
+  }, [])
+
+  // Dynamic document title + meta description per view
+  useEffect(() => {
+    const META = {
+      'home':          { title: 'SportBridge — Stop Chasing Fake Agents. Get Verified.', desc: 'The verified football network connecting players, clubs, academies, agents, scouts and coaches worldwide. Free for players.' },
+      'info-players':  { title: 'For Players — SportBridge', desc: 'Create a free verified football profile. Upload full-match video, get discovered by real clubs and agents. Always free for players.', noindex: false },
+      'info-scouts':   { title: 'For Scouts & Agents — SportBridge', desc: 'Find verified players by position, age and region. Full-match video access, watchlist, and secure contact unlock.', noindex: false },
+      'info-academies':{ title: 'For Clubs & Academies — SportBridge', desc: 'Get your club verified. Post Player Needed jobs, build your squad roster and showcase your academy worldwide.', noindex: false },
+      'info-safety':   { title: 'How to Spot a Fake Agent — SportBridge Safety Guide', desc: 'Learn the warning signs of football scams. How SportBridge protects players and what to do if you suspect fraud.', noindex: false },
+      'jobs':          { title: 'Football Jobs — SportBridge', desc: 'Browse Player Needed and Staff Needed football jobs by position, region and age group.', noindex: false },
+      'tryouts':       { title: 'Football Tryouts — SportBridge', desc: 'Find verified football tryouts near you. All fee-based tryouts reviewed before going live.', noindex: false },
+      'feed':          { title: 'Community Feed — SportBridge', desc: 'Updates, highlights and opportunities from the SportBridge football community.', noindex: false },
+      'dashboard':     { title: 'Dashboard — SportBridge', noindex: true },
+      'inbox':         { title: 'Inbox — SportBridge', noindex: true },
+      'members':       { title: 'Members Directory — SportBridge', noindex: true },
+      'player':        { title: 'Player Profile — SportBridge', noindex: true },
+      'contact':       { title: 'Contact Us — SportBridge', desc: 'Get in touch with the SportBridge team. Free FIFA guidance and support.' },
+      'pricing':       { title: 'Pricing — SportBridge', noindex: true },
+      'privacy':       { title: 'Privacy Policy — SportBridge', desc: 'How SportBridge collects, stores and protects your personal data.' },
+      'terms':         { title: 'Terms of Service — SportBridge', desc: 'SportBridge terms of service — acceptable use, verification and account rules.' },
+      'child-safety':  { title: 'Child Safety Policy — SportBridge', desc: 'How SportBridge protects under-18 players on the platform.' },
+    }
+    const m = META[view] ?? META['home']
+    document.title = m.title
+
+    // description
+    let descTag = document.querySelector('meta[name="description"]')
+    if (descTag && m.desc) descTag.setAttribute('content', m.desc)
+
+    // noindex for private views
+    let robotsTag = document.querySelector('meta[name="robots"]')
+    if (!robotsTag) {
+      robotsTag = document.createElement('meta')
+      robotsTag.setAttribute('name', 'robots')
+      document.head.appendChild(robotsTag)
+    }
+    robotsTag.setAttribute('content', m.noindex ? 'noindex, nofollow' : 'index, follow')
+
+    // og:title + og:description dynamic update
+    const ogTitle = document.querySelector('meta[property="og:title"]')
+    const ogDesc  = document.querySelector('meta[property="og:description"]')
+    const ogUrl   = document.querySelector('meta[property="og:url"]')
+    if (ogTitle) ogTitle.setAttribute('content', m.title)
+    if (ogDesc && m.desc) ogDesc.setAttribute('content', m.desc)
+    if (ogUrl) ogUrl.setAttribute('content', `https://www.sportbridge.online${VIEW_PATHS[view] ?? '/'}`)
+  }, [view])
 
   // Dark mode
   useEffect(() => {
@@ -1092,7 +1155,7 @@ function App() {
       }
     })
     return () => subscription.unsubscribe()
-  }, [])
+  }, [setView])
 
   useEffect(() => {
     if (!supabase || !user?.id) {
@@ -1145,7 +1208,7 @@ function App() {
             <span className="d-inline-flex align-items-center gap-2">
               <img src={logoMark} alt="" width="24" height="24" />
               <span className="fw-bold" style={{ fontFamily: 'var(--fc-font-heading)' }}>
-                Sport<span className="fc-gradient-text">Bridge</span>
+                <span className="fc-gradient-text">SportBridge</span>
               </span>
             </span>
           </a>
@@ -1209,6 +1272,16 @@ function App() {
                   <li><button className="dropdown-item d-flex align-items-center gap-2" type="button"
                     onClick={() => { setView('education'); setMenuOpen(false); closeDropdownMenus(); window.scrollTo(0,0) }}>
                     <i className="bi bi-mortarboard-fill text-primary" />Sport Education</button></li>
+                  <li><hr className="dropdown-divider" /></li>
+                  <li><button className="dropdown-item d-flex align-items-center gap-2" type="button"
+                    onClick={() => { setView('info-scouts'); setMenuOpen(false); closeDropdownMenus(); window.scrollTo(0,0) }}>
+                    <i className="bi bi-binoculars text-success" />Scouts &amp; Agents</button></li>
+                  <li><button className="dropdown-item d-flex align-items-center gap-2" type="button"
+                    onClick={() => { setView('info-academies'); setMenuOpen(false); closeDropdownMenus(); window.scrollTo(0,0) }}>
+                    <i className="bi bi-building text-primary" style={{ color: '#6f42c1' }} />Academies</button></li>
+                  <li><button className="dropdown-item d-flex align-items-center gap-2" type="button"
+                    onClick={() => { setView('info-safety'); setMenuOpen(false); closeDropdownMenus(); window.scrollTo(0,0) }}>
+                    <i className="bi bi-shield-exclamation text-danger" />Safety Guide</button></li>
                   <li><hr className="dropdown-divider" /></li>
                   <li><button className="dropdown-item d-flex align-items-center gap-2" type="button"
                     onClick={() => { setView('contact'); setMenuOpen(false); closeDropdownMenus(); window.scrollTo(0,0) }}>
@@ -1361,6 +1434,7 @@ function App() {
 
       {/* —— Main content ————————————————————————————————————————————————————— */}
       <main id="main-content" className="flex-grow-1">
+        <Suspense fallback={<div className="container py-5 text-center" role="status"><span className="spinner-border spinner-border-sm me-2" />Loading…</div>}>
         {user && accountStatus !== 'active' ? (
           <div className="container py-5">
             {accountStatus === 'checking' ? (
@@ -1428,10 +1502,23 @@ function App() {
           <ContactPage user={user} onSignup={openSignup} />
         ) : view === 'pricing' ? (
           <PaymentPage user={user} onSignup={openSignup} onBack={() => setView('home')} />
+        ) : view === 'info-players' ? (
+          <PlayersInfoPage onSignup={openSignup} onBack={() => { setView('home'); window.scrollTo(0,0) }} />
+        ) : view === 'info-scouts' ? (
+          <ScoutsAgentsPage onSignup={openSignup} onBack={() => { setView('home'); window.scrollTo(0,0) }} />
+        ) : view === 'info-academies' ? (
+          <AcademiesPage onSignup={openSignup} onBack={() => { setView('home'); window.scrollTo(0,0) }} />
+        ) : view === 'info-safety' ? (
+          <SafetyPage onSignup={openSignup} onBack={() => { setView('home'); window.scrollTo(0,0) }} />
+        ) : view === 'privacy' ? (
+          <PrivacyPolicyPage onBack={() => { setView('home'); window.scrollTo(0,0) }} />
+        ) : view === 'terms' ? (
+          <TermsOfServicePage onBack={() => { setView('home'); window.scrollTo(0,0) }} />
+        ) : view === 'child-safety' ? (
+          <ChildSafetyPage onBack={() => { setView('home'); window.scrollTo(0,0) }} />
         ) : (
           <>
-            {/* spacer */}
-            <div className="container py-4" aria-hidden="true" />
+
 
             {/* —— Hero ———————————————————————————————————————————————————— */}
             <section className="fc-hero px-3 px-md-5 py-5 mb-0" aria-labelledby="home-heading">
@@ -1674,9 +1761,9 @@ function App() {
                   <p className="text-muted mb-0">From the pitch to the next opportunity.</p>
                 </div>
                 <div className="fc-visual-showcase mb-3">
-                  <figure><img src={footballImage}      alt="Football stadium ready for a match" /><figcaption>Find your next stage</figcaption></figure>
-                  <figure><img src={footballStandImage} alt="Football stadium from the stands"   loading="lazy" /><figcaption>Make your move</figcaption></figure>
-                  <figure><img src={ballImage}          alt="FIFA World Cup football"            loading="lazy" /><figcaption>Every level. Every ambition.</figcaption></figure>
+                  <figure><img src="/img/football-stadium.jpg"  alt="Football stadium ready for a match" /><figcaption>Find your next stage</figcaption></figure>
+                  <figure><img src="/img/football-stadium1.jpg" alt="Football stadium from the stands"   loading="lazy" /><figcaption>Make your move</figcaption></figure>
+                  <figure><img src="/img/world-cup-ball.avif"   alt="Football"                          loading="lazy" /><figcaption>Every level. Every ambition.</figcaption></figure>
                 </div>
                 {BASKETBALL_ENABLED && (
                   <div className="fc-sport-strip">
@@ -1764,6 +1851,7 @@ function App() {
             </section>
           </>
         )}
+        </Suspense>
       </main>
 
       {/* —— Footer ——————————————————————————————————————————————————————————— */}
@@ -1774,55 +1862,90 @@ function App() {
       >
         <div className="container">
           <div className="row g-4">
+
+            {/* Col 1 — Brand */}
             <div className="col-12 col-sm-6 col-lg-3">
-              <a className="navbar-brand d-inline-flex align-items-center gap-2 mb-2" href="#home">
+              <a className="navbar-brand d-inline-flex align-items-center gap-2 mb-2" href="#home"
+                onClick={() => { setView('home'); window.scrollTo(0,0) }}>
                 <img src={logoMark} alt="" width="22" height="22" />
-                <span className="fw-bold">Sport<span className="fc-gradient-text">Bridge</span></span>
+                <span className="fw-bold"><span className="fc-gradient-text">SportBridge</span></span>
               </a>
-              <p className="small mb-0">
-                Connecting players, clubs, academies, agents, scouts, coaches and sporting directors across the world.
+              <p className="small mb-3">
+                Connecting players, clubs, academies, agents, scouts and coaches across the world.
+                Free for players. Always.
               </p>
+              <div className="small text-white-50 fst-italic" style={{ fontSize: 10 }}>
+                SportBridge is an independent platform and is not affiliated with FIFA.
+              </div>
             </div>
-            <div className="col-6 col-sm-6 col-lg-3">
-              <h2 className="h6 text-uppercase text-white-50">Explore</h2>
-              <ul className="list-unstyled small">
-                <li><a className="link-light link-underline-opacity-0" href="#players">Players</a></li>
-                <li><button className="btn btn-link link-light link-underline-opacity-0 p-0 small" type="button" onClick={() => { setView('jobs'); window.scrollTo(0,0) }}>Jobs</button></li>
-                <li><button className="btn btn-link link-light link-underline-opacity-0 p-0 small" type="button" onClick={() => { setView('tryouts'); window.scrollTo(0,0) }}>Tryouts</button></li>
-                <li><button className="btn btn-link link-light link-underline-opacity-0 p-0 small" type="button" onClick={() => { setView('feed'); window.scrollTo(0,0) }}>Feed</button></li>
-                <li><button className="btn btn-link link-light link-underline-opacity-0 p-0 small" type="button" onClick={() => { setView('members'); window.scrollTo(0,0) }}>Members Directory</button></li>
-                <li><button className="btn btn-link link-light link-underline-opacity-0 p-0 small" type="button" onClick={() => { setView('education'); window.scrollTo(0,0) }}>Sport Education</button></li>
-                <li><button className="btn btn-link link-light link-underline-opacity-0 p-0 small" type="button" onClick={() => { setView('contact'); window.scrollTo(0,0) }}>Contact Us</button></li>
-                {profileRole === 'super_admin' && (
-                  <li><button className="btn btn-link link-light link-underline-opacity-0 p-0 small" type="button" onClick={() => { setView('pricing'); window.scrollTo(0,0) }}>Pricing</button></li>
-                )}
-              </ul>
-            </div>
-            <div className="col-6 col-sm-6 col-lg-3">
-              <h2 className="h6 text-uppercase text-white-50">Join</h2>
-              <ul className="list-unstyled small">
-                {roleCards.map((role) => (
-                  <li key={role.accountRole + (role.isFifa ? '-footer' : '')}>
-                    <button
-                      className="btn btn-link link-light link-underline-opacity-0 p-0"
-                      type="button"
-                      onClick={() => {
-                        if (role.isFifa) { setView('contact'); window.scrollTo(0,0) }
-                        else openSignup(role.accountRole)
-                      }}
-                    >
-                      {role.isFifa ? 'Free FIFA Guidance' : role.title.replace('For ', '')}
+
+            {/* Col 2 — Platform */}
+            <div className="col-6 col-sm-3 col-lg-2">
+              <h2 className="h6 text-uppercase text-white-50 mb-3" style={{ fontSize: 11, letterSpacing: '.06em' }}>Platform</h2>
+              <ul className="list-unstyled small d-grid gap-2">
+                {[
+                  ['info-players',   'bi-person-arms-up',  'For Players'],
+                  ['info-scouts',    'bi-binoculars',      'Scouts & Agents'],
+                  ['info-academies', 'bi-building',        'Clubs & Academies'],
+                  ['info-safety',    'bi-shield-check',    'Safety Guide'],
+                ].map(([v, icon, label]) => (
+                  <li key={v}>
+                    <button className="btn btn-link link-light link-underline-opacity-0 p-0 small d-flex align-items-center gap-2"
+                      type="button" onClick={() => { setView(v); window.scrollTo(0,0) }}>
+                      <i className={`bi ${icon} opacity-50`} />{label}
                     </button>
                   </li>
                 ))}
               </ul>
             </div>
+
+            {/* Col 3 — Explore */}
+            <div className="col-6 col-sm-3 col-lg-2">
+              <h2 className="h6 text-uppercase text-white-50 mb-3" style={{ fontSize: 11, letterSpacing: '.06em' }}>Explore</h2>
+              <ul className="list-unstyled small d-grid gap-2">
+                <li><a className="link-light link-underline-opacity-0 d-flex align-items-center gap-2" href="#players">
+                  <i className="bi bi-search opacity-50" />Find Players</a></li>
+                {[
+                  ['jobs',       'bi-briefcase',          'Jobs'],
+                  ['tryouts',    'bi-calendar-event',     'Tryouts'],
+                  ['feed',       'bi-newspaper',          'Community Feed'],
+                  ['members',   'bi-people',              'Members Directory'],
+                  ['education', 'bi-mortarboard-fill',    'Sport Education'],
+                  ['contact',   'bi-envelope',            'Contact Us'],
+                ].map(([v, icon, label]) => (
+                  <li key={v}>
+                    <button className="btn btn-link link-light link-underline-opacity-0 p-0 small d-flex align-items-center gap-2"
+                      type="button" onClick={() => { setView(v); window.scrollTo(0,0) }}>
+                      <i className={`bi ${icon} opacity-50`} />{label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {/* Col 4 — Legal + Clock */}
             <div className="col-12 col-sm-6 col-lg-3">
-              <h2 className="h6 text-uppercase text-white-50">World Clock</h2>
+              <h2 className="h6 text-uppercase text-white-50 mb-3" style={{ fontSize: 11, letterSpacing: '.06em' }}>Legal</h2>
+              <ul className="list-unstyled small d-grid gap-2 mb-4">
+                {[
+                  ['privacy',      'bi-file-earmark-lock', 'Privacy Policy'],
+                  ['terms',        'bi-file-earmark-text', 'Terms of Service'],
+                  ['child-safety', 'bi-shield-fill-check', 'Child Safety Policy'],
+                ].map(([v, icon, label]) => (
+                  <li key={v}>
+                    <button className="btn btn-link link-light link-underline-opacity-0 p-0 small d-flex align-items-center gap-2"
+                      type="button" onClick={() => { setView(v); window.scrollTo(0,0) }}>
+                      <i className={`bi ${icon} opacity-50`} />{label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+
+              <h2 className="h6 text-uppercase text-white-50 mb-2" style={{ fontSize: 11, letterSpacing: '.06em' }}>World Clock</h2>
               <div className="d-flex flex-column gap-1 small">
                 {worldClocks.map(([city, zone]) => (
                   <div className="d-flex justify-content-between gap-2" key={zone}>
-                    <span><i className="bi bi-geo-alt me-1" aria-hidden="true" />{city}</span>
+                    <span><i className="bi bi-geo-alt me-1 opacity-50" aria-hidden="true" />{city}</span>
                     <span className="fw-semibold font-monospace">
                       {new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(clockNow)}
                     </span>
@@ -1830,28 +1953,39 @@ function App() {
                 ))}
               </div>
             </div>
+
           </div>
-          <hr className="border-light opacity-25" />
-          <p className="small mb-2 fw-bold" style={{ maxWidth: '70ch' }}>
-            SportBridge connects players, academies, agents, scouts and coaches, but is not a party to any agreement between them and does not process payments between users. Credentials shown on profiles are self-reported unless marked with a Verified badge. Always independently verify who you are dealing with, and never send money to arrange a trial or introduction.
+
+          <hr className="border-light opacity-25 mt-4" />
+
+          {/* Disclaimer */}
+          <p className="small mb-3 fw-bold" style={{ maxWidth: '70ch' }}>
+            SportBridge connects players, academies, agents, scouts and coaches, but is not a party to
+            any agreement between them and does not process payments between users. Credentials shown
+            on profiles are self-reported unless marked with a Verified badge. Always independently
+            verify who you are dealing with, and never send money to arrange a trial or introduction.
           </p>
+
           <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
             <p className="small mb-0 text-white-50">&copy; {new Date().getFullYear()} SportBridge. All rights reserved.</p>
-            <a href="#home" className="small link-light link-underline-opacity-0">
+            <button className="btn btn-link small link-light link-underline-opacity-0 p-0"
+              type="button" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
               Back to top <i className="bi bi-arrow-up-short" aria-hidden="true" />
-            </a>
+            </button>
           </div>
         </div>
       </footer>
 
       {/* —— Auth modal ——————————————————————————————————————————————————————— */}
       {authOpen && (
-        <AuthModal
-          key={`${authInitMode}-${authInitRole}`}
-          initialMode={authInitMode}
-          initialRole={authInitRole}
-          onClose={() => setAuthOpen(false)}
-        />
+        <Suspense fallback={<div className="modal-backdrop show" />}>
+          <AuthModal
+            key={`${authInitMode}-${authInitRole}`}
+            initialMode={authInitMode}
+            initialRole={authInitRole}
+            onClose={() => setAuthOpen(false)}
+          />
+        </Suspense>
       )}
 
       {/* Real-time popup notifications — all users + admin */}

@@ -17,6 +17,7 @@ create policy "teams authenticated read" on public.teams for select to authentic
 
 drop policy if exists "media assets visible read" on public.media_assets;
 drop policy if exists "media assets authenticated read" on public.media_assets;
+drop policy if exists "media: public read" on public.media_assets;
 create policy "media assets visible read" on public.media_assets for select to anon
   using (
     visibility = 'public' and asset_type <> 'document' and (
@@ -36,6 +37,8 @@ create policy "media assets authenticated read" on public.media_assets for selec
 
 drop policy if exists "feed posts visible read" on public.feed_posts;
 drop policy if exists "feed posts authenticated read" on public.feed_posts;
+drop policy if exists "feed_posts: public read" on public.feed_posts;
+drop policy if exists "feed: public read" on public.feed_posts;
 create policy "feed posts visible read" on public.feed_posts for select to anon
   using (visibility = 'public' and status = 'published' and public.profile_is_active(author_id));
 create policy "feed posts authenticated read" on public.feed_posts for select to authenticated
@@ -44,6 +47,8 @@ create policy "feed posts authenticated read" on public.feed_posts for select to
 
 drop policy if exists "post comments visible read" on public.post_comments;
 drop policy if exists "post comments authenticated read" on public.post_comments;
+drop policy if exists "post_comments: read" on public.post_comments;
+drop policy if exists "comments: read all" on public.post_comments;
 create policy "post comments visible read" on public.post_comments for select to anon
   using (deleted_at is null and exists (
     select 1 from public.feed_posts
@@ -57,6 +62,8 @@ create policy "post comments authenticated read" on public.post_comments for sel
 
 drop policy if exists "post likes visible read" on public.post_likes;
 drop policy if exists "post likes authenticated read" on public.post_likes;
+drop policy if exists "post_likes: read" on public.post_likes;
+drop policy if exists "likes: read all" on public.post_likes;
 create policy "post likes visible read" on public.post_likes for select to anon
   using (exists (
     select 1 from public.feed_posts

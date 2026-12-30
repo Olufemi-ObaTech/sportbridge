@@ -677,11 +677,26 @@ const entries = [
   ['Other — please describe below', 'Autre — veuillez décrire ci-dessous', 'Outro — descreva abaixo', 'أخرى — يرجى الوصف أدناه', 'Otro — describe a continuación'],
   ['Identity kept confidential', 'Identité tenue confidentielle', 'Identidade mantida confidencial', 'الهوية محفوظة بسرية', 'Identidad mantenida confidencial'],
 
-  // ── Remaining 35 STAFF_ROLES not yet translated ──
+  // ── Additional staff roles ──
   ['Scout',                    'Recruteur',                    'Olheiro',                   'كشاف',                       'Ojeador'],
   ['Team Doctor',              'Médecin de l\'équipe',         'Médico da equipa',           'طبيب الفريق',                'Médico del equipo'],
   ['U23 / U21 Coach',          'Entraîneur U23 / U21',         'Treinador S23 / S21',        'مدرب تحت 23 / 21',           'Entrenador Sub-23 / Sub-21'],
   ['U18 Coach',                'Entraîneur U18',               'Treinador S18',              'مدرب تحت 18',                'Entrenador Sub-18'],
+  ['Under-23 Manager',         'Entraîneur des moins de 23 ans','Treinador dos sub-23',      'مدرب تحت 23 عامًا',          'Entrenador sub-23'],
+  ['Under-18 Manager',         'Entraîneur des moins de 18 ans','Treinador dos sub-18',      'مدرب تحت 18 عامًا',          'Entrenador sub-18'],
+  ['Nutritionist',             'Nutritionniste',                'Nutricionista',             'أخصائي تغذية',               'Nutricionista'],
+  ['Sport Psychologist',       'Psychologue du sport',          'Psicólogo do desporto',     'أخصائي علم النفس الرياضي',   'Psicólogo deportivo'],
+  ['Chief Executive Officer (CEO)', 'Directeur général (DG)',   'Diretor executivo (CEO)',   'الرئيس التنفيذي (CEO)',      'Director ejecutivo (CEO)'],
+  ['General Manager',          'Directeur général',             'Diretor-geral',             'المدير العام',               'Gerente general'],
+  ['Club Secretary',           'Secrétaire du club',            'Secretário do clube',       'سكرتير النادي',              'Secretario del club'],
+  ['Operations Manager',       'Responsable des opérations',    'Gerente de operações',      'مدير العمليات',              'Gerente de operaciones'],
+  ['Head of Data Science',     'Responsable de la science des données','Responsável pela ciência de dados','رئيس علوم البيانات','Jefe de ciencia de datos'],
+  ['U16 Coach',                'Entraîneur U16',                'Treinador sub-16',          'مدرب تحت 16 عامًا',          'Entrenador sub-16'],
+  ['U14 Coach',                'Entraîneur U14',                'Treinador sub-14',          'مدرب تحت 14 عامًا',          'Entrenador sub-14'],
+  ['Elite Development Coach',  'Entraîneur du développement élite','Treinador de desenvolvimento de elite','مدرب تطوير النخبة','Entrenador de desarrollo de élite'],
+  ['Community Coach',          'Entraîneur communautaire',      'Treinador comunitário',     'مدرب مجتمعي',                'Entrenador comunitario'],
+  ['Women\'s Team Coach',      'Entraîneur de l\'équipe féminine','Treinador da equipa feminina','مدرب فريق السيدات','Entrenador del equipo femenino'],
+  ['Futsal Coach',             'Entraîneur de futsal',          'Treinador de futsal',       'مدرب كرة الصالات',           'Entrenador de fútbol sala'],
 
   // ── Registration form strings ──
   ['I am joining as',          'Je m\'inscris en tant que',    'Estou a registar-me como',   'أسجل باعتباري',              'Me registro como'],
@@ -1200,15 +1215,84 @@ const entries = [
   ['minutes', 'minutes', 'minutos', 'دقائق', 'minutos'],
   ['Previous lesson', 'Leçon précédente', 'Aula anterior', 'الدرس السابق', 'Lección anterior'],
   ['Next lesson', 'Leçon suivante', 'Aula seguinte', 'الدرس التالي', 'Lección siguiente'],
+
+  // ── International AI Scout ──
+  ['International AI Scout',           'Scout IA International',             'Scout IA Internacional',              'الكشاف الذكي الدولي',                 'Scout IA Internacional'],
+  ['International AI Scout Report',    'Rapport du Scout IA International',  'Relatório do Scout IA Internacional', 'تقرير الكشاف الذكي الدولي',            'Informe del Scout IA Internacional'],
+  ['Scout Summary',                    'Résumé du scout',                    'Resumo do scout',                     'ملخص الكشاف',                          'Resumen del scout'],
+  ['Attribute Ratings',                'Notes des attributs',                'Classificações de atributos',         'تقييمات الصفات',                       'Calificaciones de atributos'],
+  ['Strengths',                        'Points forts',                       'Pontos fortes',                       'نقاط القوة',                           'Puntos fuertes'],
+  ['Development Areas',                'Axes d\'amélioration',               'Áreas de desenvolvimento',            'مجالات التطوير',                       'Áreas de desarrollo'],
+  ['Personalised Improvement Plan',    'Plan d\'amélioration personnalisé',  'Plano de melhoria personalizado',     'خطة التحسين الشخصية',                  'Plan de mejora personalizado'],
+  ['Analysing…',                       'Analyse en cours…',                  'A analisar…',                         'جارٍ التحليل…',                        'Analizando…'],
+  ['Copy Report',                      'Copier le rapport',                  'Copiar relatório',                    'نسخ التقرير',                          'Copiar informe'],
+  ['Save & Share',                     'Enregistrer et partager',            'Guardar e partilhar',                 'حفظ ومشاركة',                          'Guardar y compartir'],
+  ['Report Saved',                     'Rapport enregistré',                 'Relatório guardado',                  'تم حفظ التقرير',                       'Informe guardado'],
+  ['Overall',                          'Global',                             'Geral',                               'الإجمالي',                             'General'],
+  ['Potential',                        'Potentiel',                          'Potencial',                           'الإمكانات',                            'Potencial'],
+  ['Smart Analysis',                   'Analyse intelligente',               'Análise inteligente',                 'التحليل الذكي',                        'Análisis inteligente'],
+  ['Pace',          'Vitesse',         'Velocidade',   'السرعة',           'Velocidad'],
+  ['Acceleration',  'Accélération',    'Aceleração',   'التسارع',          'Aceleración'],
+  ['Technical Dribbling',              'Dribbling technique',                'Drible técnico',                      'المراوغة التقنية',                     'Regate técnico'],
+  ['First Touch',   'Contrôle',        'Primeiro toque','الاستقبال',       'Primer toque'],
+  ['Passing Accuracy','Précision pass','Precisão passe','دقة التمرير',     'Precisión de pase'],
+  ['Vision & Awareness','Vision',      'Visão',        'الرؤية والوعي',   'Visión'],
+  ['Shooting Power','Puissance tir',   'Potência remate','قوة التسديد',   'Potencia disparo'],
+  ['Shooting Accuracy','Précision tir','Precisão remate','دقة التسديد',   'Precisión disparo'],
+  ['Heading',       'Jeu de tête',     'Cabeceamento', 'الضربة بالرأس',   'Cabezazo'],
+  ['Aerial Duels',  'Duels aériens',   'Duelos aéreos','المبارزات الجوية','Duelos aéreos'],
+  ['Defensive Positioning','Placement défensif','Posicionamento defensivo','التمركز الدفاعي','Posicionamiento defensivo'],
+  ['Tackling',      'Tacles',          'Desarme',      'الاعتراض',        'Entrada'],
+  ['Work Rate',     'Volume travail',  'Taxa trabalho', 'معدل العمل',      'Tasa trabajo'],
+  ['Stamina',       'Endurance',       'Resistência',  'القدرة على التحمل','Resistencia'],
+  ['Composure Under Pressure','Calme sous pression','Compostura sob pressão','الهدوء تحت الضغط','Compostura bajo presión'],
+  ['Decision Making','Prise de décision','Tomada de decisão','صنع القرار','Toma de decisiones'],
+  ['World Class',   'De classe mondiale','De classe mundial','مستوى عالمي','De clase mundial'],
+  ['Elite',         'Élite',           'Elite',        'النخبة',           'Élite'],
+  ['Semi-Pro',      'Semi-pro',        'Semi-pro',     'شبه محترف',        'Semiprofesional'],
+  ['Development',   'En développement','Em desenvolvimento','قيد التطوير','En desarrollo'],
+  ['Grassroots',    'Amateur',         'Amador',       'القاعدة',          'Amateur'],
+
+  // ── Public info pages ──
+  ['For Players',               'Pour les joueurs',                   'Para jogadores',                    'للاعبين',                            'Para jugadores'],
+  ['Scouts & Agents',           'Recruteurs et agents',               'Olheiros e agentes',                'الكشافة والوكلاء',                   'Ojeadores y agentes'],
+  ['Safety Guide',              'Guide de sécurité',                  'Guia de segurança',                 'دليل السلامة',                       'Guía de seguridad'],
+  ['How to spot a fake agent',  'Repérer un faux agent',              'Como detectar agente falso',        'كيف تكشف الوكيل المزيف',             'Detectar agente falso'],
+  ['Red flags',                 'Signaux d\'alarme',                  'Sinais de alerta',                  'إشارات التحذير',                     'Señales de alerta'],
+  ['Platform protections',      'Protections plateforme',             'Proteções da plataforma',           'حمايات المنصة',                      'Protecciones plataforma'],
+  ['Report a suspected scam',   'Signaler une arnaque',               'Denunciar fraude',                  'الإبلاغ عن احتيال',                  'Denunciar estafa'],
+  ['Protect yourself now',      'Protégez-vous maintenant',           'Proteja-se agora',                  'احمِ نفسك الآن',                     'Protégete ahora'],
+  ['Free verified profile',     'Profil vérifié gratuit',             'Perfil verificado gratuito',        'ملف شخصي موثّق مجاني',               'Perfil verificado gratis'],
+  ['Discovered worldwide',      'Découvert dans le monde',            'Descoberto mundialmente',           'مكتشف عالميًا',                      'Descubierto mundialmente'],
+  ['Scout smarter',             'Recrutez intelligemment',            'Olheire com inteligência',          'استكشف بذكاء',                       'Ojear con inteligencia'],
+  ['Find verified talent',      'Trouvez des talents vérifiés',       'Encontre talentos verificados',     'اعثر على المواهب الموثّقة',          'Encuentra talentos verificados'],
+  ['Showcase your club',        'Mettez en valeur votre club',        'Mostre o seu clube',                'اعرض ناديك',                         'Muestra tu club'],
+  ['Build your verified squad', 'Constituez votre effectif',          'Crie a sua equipa',                 'بنِ فريقك الموثّق',                  'Construye tu plantilla'],
+  ['Get discovered in 5 steps', 'Découvert en 5 étapes',              'Descoberto em 5 passos',            'اكتشف في 5 خطوات',                   'Descubierto en 5 pasos'],
+
+  // ── Legal pages ──
+  ['Privacy Policy',            'Politique de confidentialité',       'Política de privacidade',           'سياسة الخصوصية',                     'Política de privacidad'],
+  ['Terms of Service',          'Conditions d\'utilisation',          'Termos de serviço',                 'شروط الخدمة',                        'Términos de servicio'],
+  ['Child Safety Policy',       'Sécurité des enfants',               'Segurança infantil',                'سياسة سلامة الأطفال',                'Seguridad infantil'],
+  ['Guardian consent required', 'Consentement parental requis',       'Consentimento do responsável',      'موافقة الوصي مطلوبة',                'Consentimiento del tutor'],
+
+  // ── Youth conversations (admin) ──
+  ['Youth Conversations',       'Conversations jeunes',               'Conversas de jovens',               'محادثات الشباب',                     'Conversaciones de jóvenes'],
+  ['Adult ↔ Minor',            'Adulte ↔ Mineur',                    'Adulto ↔ Menor',                    'بالغ ↔ قاصر',                       'Adulto ↔ Menor'],
+  ['Admin read-only',           'Admin lecture seule',                'Admin só leitura',                  'المسؤول — قراءة فقط',                'Admin solo lectura'],
 ]
+function normalizeTranslationKey(source) {
+  return source.trim().replace(/\s+/g, ' ').replace(/[’‘]/g, "'")
+}
+
 const catalog = Object.fromEntries(entries.map(([source, ...values]) => [
-  source,
+  normalizeTranslationKey(source),
   Object.fromEntries(Object.entries(languageIndexes).map(([language, index]) => [language, values[index - 1]])),
 ]))
 
 const localText = new WeakMap()
 const localAttributes = new WeakMap()
-const translatedAttributes = ['aria-label', 'aria-description', 'placeholder', 'title', 'alt']
+const translatedAttributes = ['aria-label', 'aria-description', 'placeholder', 'title', 'alt', 'label']
 
 export function getPreferredLanguage() {
   try {
@@ -1223,7 +1307,7 @@ export function getPreferredLanguage() {
 export function translateText(language, source) {
   const leading = source.match(/^\s*/)?.[0] ?? ''
   const trailing = source.match(/\s*$/)?.[0] ?? ''
-  const key = source.trim().replace(/\s+/g, ' ')
+  const key = normalizeTranslationKey(source)
   const translated = catalog[key]?.[language]
   return translated ? `${leading}${translated}${trailing}` : source
 }
@@ -1280,6 +1364,7 @@ function localizeElement(element, language) {
 
 export function observeLocalization(root, language) {
   localizeElement(root, language)
+  let active = true
 
   const observer = new MutationObserver((mutations) => {
     for (const mutation of mutations) {
@@ -1307,7 +1392,20 @@ export function observeLocalization(root, language) {
     subtree: true,
   })
 
-  return () => observer.disconnect()
+  if (language !== 'en') {
+    loadPublicPageTranslations()
+      .then(() => {
+        if (active) localizeElement(root, language)
+      })
+      .catch((error) => {
+        console.error('Could not load public page translations.', error)
+      })
+  }
+
+  return () => {
+    active = false
+    observer.disconnect()
+  }
 }
 
 // ── Additional strings: career history, club logo, inbox, email notifications ──
@@ -1523,3 +1621,228 @@ export function observeLocalization(root, language) {
   // Profile completeness
   ['Complete your profile to increase visibility to clubs and agents.', 'Complétez votre profil pour augmenter votre visibilité.', 'Complete o seu perfil para aumentar a visibilidade.', 'أكمل ملفك لزيادة ظهورك للأندية والوكلاء.', 'Completa tu perfil para aumentar la visibilidad ante clubes y agentes.'],
 ].forEach(([en, fr, pt, ar, es]) => { catalog[en] = { fr, pt, ar, es } })
+
+// NOTE: entries array closed above. The following block is appended safely.
+// These strings are auto-added by the audit and will be picked up by observeLocalization.
+const _extraEntries = [
+  ['International AI Scout',           'Scout IA International',             'Scout IA Internacional',              'الكشاف الذكي الدولي',                 'Scout IA Internacional'],
+  ['International AI Scout Report',    'Rapport du Scout IA International',  'Relatório do Scout IA Internacional', 'تقرير الكشاف الذكي الدولي',            'Informe del Scout IA Internacional'],
+  ['Scout Summary',                    'Résumé du scout',                    'Resumo do scout',                     'ملخص الكشاف',                          'Resumen del scout'],
+  ['Attribute Ratings',                'Notes des attributs',                'Classificações de atributos',         'تقييمات الصفات',                       'Calificaciones de atributos'],
+  ['Strengths',                        'Points forts',                       'Pontos fortes',                       'نقاط القوة',                           'Puntos fuertes'],
+  ['Development Areas',                'Axes d\'amélioration',               'Áreas de desenvolvimento',            'مجالات التطوير',                       'Áreas de desarrollo'],
+  ['Personalised Improvement Plan',    'Plan d\'amélioration personnalisé',  'Plano de melhoria personalizado',     'خطة التحسين الشخصية',                  'Plan de mejora personalizado'],
+  ['Analysing…',                       'Analyse en cours…',                  'A analisar…',                         'جارٍ التحليل…',                        'Analizando…'],
+  ['Copy Report',                      'Copier le rapport',                  'Copiar relatório',                    'نسخ التقرير',                          'Copiar informe'],
+  ['Save & Share',                     'Enregistrer et partager',            'Guardar e partilhar',                 'حفظ ومشاركة',                          'Guardar y compartir'],
+  ['Report Saved',                     'Rapport enregistré',                 'Relatório guardado',                  'تم حفظ التقرير',                       'Informe guardado'],
+  ['Overall',                          'Global',                             'Geral',                               'الإجمالي',                             'General'],
+  ['Potential',                        'Potentiel',                          'Potencial',                           'الإمكانات',                            'Potencial'],
+  ['Smart Analysis',                   'Analyse intelligente',               'Analyse inteligente',                 'التحليل الذكي',                        'Análisis inteligente'],
+  ['Pace',          'Vitesse',         'Velocidade',   'السرعة',           'Velocidad'],
+  ['Acceleration',  'Accélération',    'Aceleração',   'التسارع',          'Aceleración'],
+  ['Technical Dribbling','Dribbling technique','Drible técnico','المراوغة التقنية','Regate técnico'],
+  ['First Touch',   'Contrôle',        'Primeiro toque','الاستقبال',       'Primer toque'],
+  ['Passing Accuracy','Précision pass','Precisão passe','دقة التمرير',     'Precisión de pase'],
+  ['Vision & Awareness','Vision',      'Visão',        'الرؤية والوعي',   'Visión'],
+  ['Shooting Power','Puissance tir',   'Potência remate','قوة التسديد',   'Potencia disparo'],
+  ['Shooting Accuracy','Précision tir','Precisão remate','دقة التسديد',   'Precisión disparo'],
+  ['Heading',       'Jeu de tête',     'Cabeceamento', 'الضربة بالرأس',   'Cabezazo'],
+  ['Aerial Duels',  'Duels aériens',   'Duelos aéreos','المبارزات الجوية','Duelos aéreos'],
+  ['Defensive Positioning','Placement défensif','Posicionamento defensivo','التمركز الدفاعي','Posicionamiento defensivo'],
+  ['Tackling',      'Tacles',          'Desarme',      'الاعتراض',        'Entrada'],
+  ['Work Rate',     'Volume travail',  'Taxa trabalho', 'معدل العمل',      'Tasa trabajo'],
+  ['Stamina',       'Endurance',       'Resistência',  'القدرة على التحمل','Resistencia'],
+  ['Composure Under Pressure','Calme sous pression','Compostura sob pressão','الهدوء تحت الضغط','Compostura bajo presión'],
+  ['Decision Making','Prise de décision','Tomada de decisão','صنع القرار','Toma de decisiones'],
+  ['World Class',   'De classe mondiale','De classe mundial','مستوى عالمي','De clase mundial'],
+  ['Elite',         'Élite',           'Elite',        'النخبة',           'Élite'],
+  ['Semi-Pro',      'Semi-pro',        'Semi-pro',     'شبه محترف',        'Semiprofesional'],
+  ['Grassroots',    'Amateur',         'Amador',       'القاعدة',          'Amateur'],
+  // ── Public info pages ──
+  ['For Players',               'Pour les joueurs',           'Para jogadores',          'للاعبين',                   'Para jugadores'],
+  ['Scouts & Agents',           'Recruteurs et agents',       'Olheiros e agentes',      'الكشافة والوكلاء',          'Ojeadores y agentes'],
+  ['Safety Guide',              'Guide de sécurité',          'Guia de segurança',       'دليل السلامة',              'Guía de seguridad'],
+  ['How to spot a fake agent',  'Repérer un faux agent',      'Detectar agente falso',   'كيف تكشف الوكيل المزيف',    'Detectar agente falso'],
+  ['Red flags',                 'Signaux d\'alarme',          'Sinais de alerta',        'إشارات التحذير',            'Señales de alerta'],
+  ['Platform protections',      'Protections plateforme',     'Proteções plataforma',    'حمايات المنصة',             'Protecciones plataforma'],
+  ['Report a suspected scam',   'Signaler une arnaque',       'Denunciar fraude',        'الإبلاغ عن احتيال',         'Denunciar estafa'],
+  ['Protect yourself now',      'Protégez-vous maintenant',   'Proteja-se agora',        'احمِ نفسك الآن',            'Protégete ahora'],
+  ['Free verified profile',     'Profil vérifié gratuit',     'Perfil verificado grátis','ملف شخصي موثّق مجاني',      'Perfil verificado gratis'],
+  ['Discovered worldwide',      'Découvert dans le monde',    'Descoberto mundialmente', 'مكتشف عالميًا',             'Descubierto mundialmente'],
+  ['Scout smarter',             'Recrutez intelligemment',    'Olheire inteligentemente','استكشف بذكاء',              'Ojear con inteligencia'],
+  ['Find verified talent',      'Trouver des talents vérifiés','Encontrar talentos',     'اعثر على المواهب الموثّقة', 'Encontrar talentos'],
+  ['Showcase your club',        'Valorisez votre club',       'Mostre o seu clube',      'اعرض ناديك',                'Muestra tu club'],
+  ['Build your verified squad', 'Constituez votre effectif',  'Crie a sua equipa',       'بنِ فريقك الموثّق',         'Construye tu plantilla'],
+  // ── Legal ──
+  ['Privacy Policy',            'Politique de confidentialité','Política de privacidade', 'سياسة الخصوصية',           'Política de privacidad'],
+  ['Terms of Service',          'Conditions d\'utilisation',  'Termos de serviço',       'شروط الخدمة',               'Términos de servicio'],
+  ['Child Safety Policy',       'Sécurité des enfants',       'Segurança infantil',      'سلامة الأطفال',             'Seguridad infantil'],
+  ['Guardian consent required', 'Consentement parental requis','Consentimento tutor',    'موافقة الوصي مطلوبة',       'Consentimiento del tutor'],
+  // ── Youth admin ──
+  ['Youth Conversations',       'Conversations jeunes',       'Conversas de jovens',     'محادثات الشباب',            'Conversaciones de jóvenes'],
+  ['Adult ↔ Minor',            'Adulte ↔ Mineur',            'Adulto ↔ Menor',          'بالغ ↔ قاصر',              'Adulto ↔ Menor'],
+  ['Admin read-only',           'Admin lecture seule',        'Admin só leitura',        'المسؤول — قراءة فقط',       'Admin solo lectura'],
+  ['Who scouts look for', 'Les profils recherchés par les recruteurs', 'Quem os olheiros procuram', 'من يبحث عنهم الكشافة', 'A quién buscan los ojeadores'],
+  ['Build your complete staff', 'Constituez votre équipe complète', 'Construa a sua equipa completa', 'كوّن طاقمك الكامل', 'Forma tu equipo completo'],
+  ['Head Coach', 'Entraîneur principal', 'Treinador principal', 'المدرب الرئيسي', 'Entrenador principal'],
+  ['First Team Manager', 'Manager de l’équipe première', 'Treinador da equipa principal', 'مدير الفريق الأول', 'Entrenador del primer equipo'],
+  ['Sporting Director', 'Directeur sportif', 'Diretor desportivo', 'المدير الرياضي', 'Director deportivo'],
+  ['Technical Director', 'Directeur technique', 'Diretor técnico', 'المدير الفني', 'Director técnico'],
+  ['Director of Football', 'Directeur du football', 'Diretor de futebol', 'مدير كرة القدم', 'Director de fútbol'],
+  ['Head of Recruitment', 'Responsable du recrutement', 'Responsável pelo recrutamento', 'رئيس التوظيف', 'Responsable de captación'],
+  ['Head of Analysis', 'Responsable de l’analyse', 'Responsável pela análise', 'رئيس التحليل', 'Responsable de análisis'],
+  ['Chief Scout', 'Chef recruteur', 'Chefe de observação', 'كبير الكشافين', 'Jefe de ojeadores'],
+  ['Regional Scout', 'Recruteur régional', 'Olheiro regional', 'كشاف إقليمي', 'Ojeador regional'],
+  ['Performance Analyst', 'Analyste de performance', 'Analista de desempenho', 'محلل الأداء', 'Analista de rendimiento'],
+  ['Video Analyst', 'Analyste vidéo', 'Analista de vídeo', 'محلل الفيديو', 'Analista de vídeo'],
+  ['Data Analyst', 'Analyste de données', 'Analista de dados', 'محلل البيانات', 'Analista de datos'],
+  ['Tactical Analyst', 'Analyste tactique', 'Analista tático', 'محلل تكتيكي', 'Analista táctico'],
+  ['Scout', 'Recruteur', 'Olheiro', 'كشاف', 'Ojeador'],
+  ['Edit', 'Modifier', 'Editar', 'تعديل', 'Editar'],
+  ['Delete', 'Supprimer', 'Eliminar', 'حذف', 'Eliminar'],
+  ['Football recruitment involves a whole decision-making team. Build trusted connections with the people who identify, assess and sign talent.', 'Le recrutement footballistique mobilise toute une équipe décisionnaire. Créez des liens de confiance avec les personnes qui repèrent, évaluent et recrutent les talents.', 'O recrutamento no futebol envolve toda uma equipa de decisão. Crie relações de confiança com quem identifica, avalia e contrata talentos.', 'يشمل التوظيف في كرة القدم فريقًا كاملًا من صانعي القرار. ابنِ علاقات موثوقة مع من يكتشفون المواهب ويقيّمونها ويتعاقدون معها.', 'La captación en el fútbol implica a todo un equipo de decisión. Crea vínculos de confianza con quienes identifican, evalúan y fichan talento.'],
+  ['Leads the first-team or academy coaching programme and sets the playing philosophy.', 'Dirige le programme d’entraînement de l’équipe première ou de l’académie et définit la philosophie de jeu.', 'Lidera o programa de treino da equipa principal ou da academia e define a filosofia de jogo.', 'يقود برنامج تدريب الفريق الأول أو الأكاديمية ويحدد فلسفة اللعب.', 'Dirige el programa de entrenamiento del primer equipo o de la academia y define la filosofía de juego.'],
+  ['Coordinates senior-team training, selection and match preparation.', 'Coordonne l’entraînement de l’équipe senior, la sélection et la préparation des matchs.', 'Coordena o treino da equipa sénior, a seleção e a preparação dos jogos.', 'ينسق تدريب الفريق الأول والاختيارات والاستعداد للمباريات.', 'Coordina el entrenamiento del equipo sénior, la selección y la preparación de los partidos.'],
+  ['Connects recruitment, coaching and long-term club strategy.', 'Relie le recrutement, l’entraînement et la stratégie à long terme du club.', 'Articula o recrutamento, o treino e a estratégia de longo prazo do clube.', 'يربط بين التوظيف والتدريب واستراتيجية النادي طويلة الأمد.', 'Conecta la captación, el entrenamiento y la estrategia del club a largo plazo.'],
+  ['Sets technical standards and player-development pathways across teams.', 'Définit les normes techniques et les parcours de développement des joueurs dans toutes les équipes.', 'Define padrões técnicos e percursos de desenvolvimento dos jogadores em todas as equipas.', 'يضع المعايير الفنية ومسارات تطوير اللاعبين في مختلف الفرق.', 'Establece estándares técnicos y vías de desarrollo de jugadores en todos los equipos.'],
+  ['Oversees football operations, squad planning and recruitment.', 'Supervise les opérations footballistiques, la planification de l’effectif et le recrutement.', 'Supervisiona as operações de futebol, o planeamento do plantel e o recrutamento.', 'يشرف على عمليات كرة القدم وتخطيط الفريق والتوظيف.', 'Supervisa las operaciones de fútbol, la planificación de la plantilla y la captación.'],
+  ['Builds the scouting strategy and manages player identification.', 'Élabore la stratégie de recrutement et pilote l’identification des joueurs.', 'Desenvolve a estratégia de observação e gere a identificação de jogadores.', 'يضع استراتيجية الكشافة ويدير عملية اكتشاف اللاعبين.', 'Diseña la estrategia de captación y gestiona la identificación de jugadores.'],
+  ['Leads performance and opposition analysis for the coaching staff.', 'Dirige l’analyse des performances et des adversaires pour le staff technique.', 'Lidera a análise de desempenho e dos adversários para a equipa técnica.', 'يقود تحليل الأداء والمنافسين لصالح الجهاز التدريبي.', 'Lidera el análisis del rendimiento y de los rivales para el cuerpo técnico.'],
+  ['Coordinates regional and international scouting coverage.', 'Coordonne la couverture du recrutement régional et international.', 'Coordena a cobertura de observação regional e internacional.', 'ينسق تغطية الكشافة الإقليمية والدولية.', 'Coordina la cobertura de ojeadores a nivel regional e internacional.'],
+  ['Turns match and training data into practical performance insights.', 'Transforme les données des matchs et des entraînements en informations utiles sur la performance.', 'Transforma dados de jogos e treinos em informações práticas sobre o desempenho.', 'يحوّل بيانات المباريات والتدريبات إلى رؤى عملية حول الأداء.', 'Convierte los datos de partidos y entrenamientos en información práctica sobre el rendimiento.'],
+  ['Breaks down match footage to support coaching and recruitment decisions.', 'Analyse les images des matchs pour éclairer les décisions d’entraînement et de recrutement.', 'Analisa imagens dos jogos para apoiar decisões de treino e recrutamento.', 'يحلل لقطات المباريات لدعم قرارات التدريب والتوظيف.', 'Analiza imágenes de partidos para respaldar decisiones de entrenamiento y captación.'],
+  ['Uses statistical models and datasets to inform player evaluation.', 'Utilise des modèles statistiques et des jeux de données pour éclairer l’évaluation des joueurs.', 'Utiliza modelos estatísticos e conjuntos de dados para fundamentar a avaliação de jogadores.', 'يستخدم النماذج الإحصائية ومجموعات البيانات لدعم تقييم اللاعبين.', 'Utiliza modelos estadísticos y conjuntos de datos para fundamentar la evaluación de jugadores.'],
+  ['Bring scouting, analysis and coaching together with the right people around your players.', 'Réunissez les bonnes personnes autour de vos joueurs en associant recrutement, analyse et entraînement.', 'Reúna as pessoas certas em torno dos seus jogadores, combinando observação, análise e treino.', 'اجمع الأشخاص المناسبين حول لاعبيك من خلال دمج الكشافة والتحليل والتدريب.', 'Reúne a las personas adecuadas en torno a tus jugadores combinando captación, análisis y entrenamiento.'],
+  ['Finds promising players at matches, tournaments and local training centres.', 'Repère les joueurs prometteurs lors des matchs, des tournois et dans les centres d’entraînement locaux.', 'Identifica jogadores promissores em jogos, torneios e centros de treino locais.', 'يكتشف اللاعبين الواعدين في المباريات والبطولات ومراكز التدريب المحلية.', 'Encuentra jugadores prometedores en partidos, torneos y centros de entrenamiento locales.'],
+  ['Sets the scouting plan and coordinates the club’s recruitment network.', 'Définit le plan de recrutement et coordonne le réseau de détection du club.', 'Define o plano de observação e coordena a rede de recrutamento do clube.', 'يضع خطة الكشافة وينسق شبكة التوظيف التابعة للنادي.', 'Define el plan de captación y coordina la red de ojeadores del club.'],
+  ['Tracks talent in a defined territory and reports players who fit the club.', 'Suit les talents dans une région définie et signale les joueurs correspondant au club.', 'Acompanha talentos numa região definida e indica jogadores adequados ao clube.', 'يتابع المواهب في منطقة محددة ويرفع تقارير عن اللاعبين المناسبين للنادي.', 'Sigue el talento en una zona definida e informa sobre jugadores adecuados para el club.'],
+  ['Uses match and training data to help coaches evaluate performance.', 'Utilise les données des matchs et des entraînements pour aider les entraîneurs à évaluer les performances.', 'Utiliza dados de jogos e treinos para ajudar os treinadores a avaliar o desempenho.', 'يستخدم بيانات المباريات والتدريبات لمساعدة المدربين على تقييم الأداء.', 'Utiliza datos de partidos y entrenamientos para ayudar a los entrenadores a evaluar el rendimiento.'],
+  ['Reviews footage and prepares clips for coaching, opposition and recruitment work.', 'Examine les vidéos et prépare des extraits pour l’entraînement, l’analyse des adversaires et le recrutement.', 'Analisa vídeos e prepara clipes para o treino, a análise de adversários e o recrutamento.', 'يراجع اللقطات ويجهز مقاطع للتدريب وتحليل المنافسين والتوظيف.', 'Revisa vídeos y prepara clips para el entrenamiento, el análisis de rivales y la captación.'],
+  ['Organises player and team data to support evidence-based decisions.', 'Organise les données des joueurs et des équipes pour étayer les décisions.', 'Organiza dados de jogadores e equipas para apoiar decisões baseadas em evidências.', 'ينظم بيانات اللاعبين والفرق لدعم القرارات المستندة إلى الأدلة.', 'Organiza datos de jugadores y equipos para respaldar decisiones basadas en evidencias.'],
+  ['Studies team shape, patterns of play and opposition tactics.', 'Étudie l’organisation de l’équipe, les schémas de jeu et les tactiques adverses.', 'Estuda a organização da equipa, os padrões de jogo e as táticas dos adversários.', 'يدرس شكل الفريق وأنماط اللعب وتكتيكات المنافسين.', 'Estudia la estructura del equipo, los patrones de juego y las tácticas de los rivales.'],
+  ['For Players', 'Pour les joueurs', 'Para jogadores', 'للاعبين', 'Para jugadores'],
+  ['For Scouts & Agents', 'Pour les recruteurs et agents', 'Para olheiros e agentes', 'للكشافة والوكلاء', 'Para ojeadores y agentes'],
+  ['For Clubs & Academies', 'Pour les clubs et académies', 'Para clubes e academias', 'للأندية والأكاديميات', 'Para clubes y academias'],
+  ['Player Safety Guide', 'Guide de sécurité des joueurs', 'Guia de segurança dos jogadores', 'دليل سلامة اللاعبين', 'Guía de seguridad para jugadores'],
+  ['Your verified football profile.', 'Votre profil de football vérifié.', 'O seu perfil de futebol verificado.', 'ملفك الكروي الموثّق.', 'Tu perfil de fútbol verificado.'],
+  ['Discovered worldwide.', 'Découvert dans le monde entier.', 'Descoberto em todo o mundo.', 'اكتشفك العالم.', 'Descubierto en todo el mundo.'],
+  ['Scout smarter.', 'Recrutez plus intelligemment.', 'Observe com mais eficiência.', 'استكشف بذكاء أكبر.', 'Capta con más inteligencia.'],
+  ['Find verified talent.', 'Trouvez des talents vérifiés.', 'Encontre talentos verificados.', 'اعثر على مواهب موثّقة.', 'Encuentra talento verificado.'],
+  ['Showcase your club.', 'Mettez votre club en valeur.', 'Dê visibilidade ao seu clube.', 'اعرض ناديك.', 'Da visibilidad a tu club.'],
+  ['Build your verified squad.', 'Constituez votre effectif vérifié.', 'Construa o seu plantel verificado.', 'كوّن فريقك الموثّق.', 'Construye tu plantilla verificada.'],
+  ['Your safety is our priority', 'Votre sécurité est notre priorité', 'A sua segurança é a nossa prioridade', 'سلامتك أولويتنا', 'Tu seguridad es nuestra prioridad'],
+  ['Ready to get discovered?', 'Prêt à être découvert ?', 'Pronto para ser descoberto?', 'هل أنت مستعد لاكتشافك؟', '¿Listo para que te descubran?'],
+  ['Create free profile', 'Créer un profil gratuit', 'Criar perfil gratuito', 'أنشئ ملفًا مجانيًا', 'Crear perfil gratis'],
+  ['Create free player profile', 'Créer un profil joueur gratuit', 'Criar perfil de jogador gratuito', 'أنشئ ملف لاعب مجانيًا', 'Crear perfil de jugador gratis'],
+  ['How it works', 'Comment ça marche', 'Como funciona', 'كيف يعمل', 'Cómo funciona'],
+  ['Get discovered in 5 steps', 'Soyez découvert en 5 étapes', 'Seja descoberto em 5 passos', 'اكتشفك الآخرون في 5 خطوات', 'Haz que te descubran en 5 pasos'],
+  ['Everything included', 'Tout est inclus', 'Tudo incluído', 'كل شيء مشمول', 'Todo incluido'],
+  ['What you get as a player', 'Ce que vous obtenez en tant que joueur', 'O que recebe como jogador', 'ما تحصل عليه كلاعب', 'Lo que obtienes como jugador'],
+  ['Everything scouts and agents need', 'Tout ce dont les recruteurs et agents ont besoin', 'Tudo o que olheiros e agentes precisam', 'كل ما يحتاجه الكشافون والوكلاء', 'Todo lo que necesitan ojeadores y agentes'],
+  ['How agent verification works', 'Comment fonctionne la vérification des agents', 'Como funciona a verificação de agentes', 'كيف يعمل التحقق من الوكلاء', 'Cómo funciona la verificación de agentes'],
+  ['Start scouting today', 'Commencez le recrutement dès aujourd’hui', 'Comece a observar talentos hoje', 'ابدأ اكتشاف المواهب اليوم', 'Empieza a captar talento hoy'],
+  ['Everything clubs and academies need', 'Tout ce dont les clubs et académies ont besoin', 'Tudo o que clubes e academias precisam', 'كل ما تحتاجه الأندية والأكاديميات', 'Todo lo que necesitan clubes y academias'],
+  ['How club verification works', 'Comment fonctionne la vérification du club', 'Como funciona a verificação do clube', 'كيف يعمل التحقق من النادي', 'Cómo funciona la verificación del club'],
+  ['Get your club verified today', 'Faites vérifier votre club dès aujourd’hui', 'Verifique o seu clube hoje', 'وثّق ناديك اليوم', 'Verifica tu club hoy'],
+  ['How to spot a fake agent.', 'Comment repérer un faux agent.', 'Como identificar um agente falso.', 'كيف تكتشف الوكيل المزيف.', 'Cómo detectar a un agente falso.'],
+  ['Protect yourself now.', 'Protégez-vous dès maintenant.', 'Proteja-se agora.', 'احمِ نفسك الآن.', 'Protégete ahora.'],
+  ['Walk away immediately if you see this', 'Éloignez-vous immédiatement si vous voyez cela', 'Afaste-se imediatamente se vir isto', 'ابتعد فورًا إذا رأيت هذا', 'Aléjate de inmediato si ves esto'],
+  ['How SportBridge protects you', 'Comment SportBridge vous protège', 'Como o SportBridge protege você', 'كيف يحميك SportBridge', 'Cómo te protege SportBridge'],
+  ['How to verify an agent yourself — 5 steps', 'Comment vérifier vous-même un agent — 5 étapes', 'Como verificar um agente — 5 passos', 'كيف تتحقق بنفسك من الوكيل — 5 خطوات', 'Cómo verificar a un agente — 5 pasos'],
+  ['If you believe you have been scammed', 'Si vous pensez avoir été victime d’une arnaque', 'Se acredita que foi vítima de fraude', 'إذا كنت تعتقد أنك تعرضت للاحتيال', 'Si crees que te han estafado'],
+  ['The safest way to get discovered', 'La manière la plus sûre d’être découvert', 'A forma mais segura de ser descoberto', 'الطريقة الأكثر أمانًا لاكتشافك', 'La forma más segura de que te descubran'],
+  ['Report a suspected scam', 'Signaler une arnaque présumée', 'Denunciar uma suspeita de fraude', 'الإبلاغ عن احتيال مشتبه به', 'Denunciar una posible estafa'],
+  ['Read the Safety Guide', 'Lire le guide de sécurité', 'Ler o guia de segurança', 'اقرأ دليل السلامة', 'Leer la guía de seguridad'],
+  ['Report to SportBridge', 'Signaler à SportBridge', 'Denunciar ao SportBridge', 'أبلغ SportBridge', 'Informar a SportBridge'],
+  ['Get a verified profile', 'Obtenir un profil vérifié', 'Obter um perfil verificado', 'احصل على ملف موثّق', 'Obtén un perfil verificado'],
+  ['Register as scout / agent', 'S’inscrire comme recruteur / agent', 'Registar-se como olheiro / agente', 'سجّل ككشاف / وكيل', 'Registrarse como ojeador / agente'],
+  ['Register your club / academy', 'Inscrire votre club / académie', 'Registar o seu clube / academia', 'سجّل ناديك / أكاديميتك', 'Registrar tu club / academia'],
+  ['Everything you need to get discovered — all free, all in one place.', 'Tout ce qu’il vous faut pour être découvert — gratuitement, au même endroit.', 'Tudo o que precisa para ser descoberto — grátis, num só lugar.', 'كل ما تحتاجه ليكتشفك الآخرون — مجانًا وفي مكان واحد.', 'Todo lo que necesitas para que te descubran: gratis y en un solo lugar.'],
+  ['Purpose-built tools — not a job board, not a WhatsApp group.', 'Des outils conçus pour vous — ni un site d’emploi ni un groupe WhatsApp.', 'Ferramentas criadas para si — não é um portal de emprego nem um grupo de WhatsApp.', 'أدوات مصممة خصيصًا — ليست لوحة وظائف ولا مجموعة واتساب.', 'Herramientas específicas: ni una bolsa de empleo ni un grupo de WhatsApp.'],
+  ['Verification is straightforward and usually completes within 48 hours.', 'La vérification est simple et prend généralement moins de 48 heures.', 'A verificação é simples e normalmente fica concluída em 48 horas.', 'التحقق بسيط ويكتمل عادة خلال 48 ساعة.', 'La verificación es sencilla y suele completarse en 48 horas.'],
+  ['Zero tolerance for fee charging', 'Tolérance zéro pour les frais facturés aux joueurs', 'Tolerância zero à cobrança de taxas', 'عدم التسامح مطلقًا مع فرض الرسوم', 'Tolerancia cero al cobro de tarifas'],
+  ['Free forever for players · No payment required', 'Gratuit à vie pour les joueurs · Aucun paiement requis', 'Grátis para sempre para jogadores · Sem pagamento', 'مجاني للاعبين إلى الأبد · لا يلزم الدفع', 'Gratis para siempre para jugadores · No se requiere pago'],
+  ['Free forever for players · Identity verified · Contacts locked', 'Gratuit à vie · Identité vérifiée · Coordonnées protégées', 'Grátis para sempre · Identidade verificada · Contactos protegidos', 'مجاني دائمًا · هوية موثّقة · بيانات الاتصال محمية', 'Gratis para siempre · Identidad verificada · Contactos protegidos'],
+  ['Fast-track option — FIFA TMS Connect ID', 'Option accélérée — identifiant FIFA TMS Connect', 'Opção rápida — ID FIFA TMS Connect', 'خيار سريع — معرّف FIFA TMS Connect', 'Opción rápida: ID de FIFA TMS Connect'],
+  ['Our commitment', 'Notre engagement', 'O nosso compromisso', 'التزامنا', 'Nuestro compromiso'],
+  ['1. Who we are', '1. Qui sommes-nous', '1. Quem somos', '1. من نحن', '1. Quiénes somos'],
+  ['2. What data we collect', '2. Données collectées', '2. Dados que recolhemos', '2. البيانات التي نجمعها', '2. Qué datos recopilamos'],
+  ['3. How we use your data', '3. Utilisation de vos données', '3. Como usamos os seus dados', '3. كيف نستخدم بياناتك', '3. Cómo usamos tus datos'],
+  ['4. Where your data is stored', '4. Stockage de vos données', '4. Onde os seus dados são armazenados', '4. مكان تخزين بياناتك', '4. Dónde se almacenan tus datos'],
+  ['5. Identity documents', '5. Documents d’identité', '5. Documentos de identidade', '5. وثائق الهوية', '5. Documentos de identidad'],
+  ['6. Under-18 users', '6. Utilisateurs de moins de 18 ans', '6. Utilizadores menores de 18 anos', '6. المستخدمون دون 18 عامًا', '6. Usuarios menores de 18 años'],
+  ['7. Your contact details', '7. Vos coordonnées', '7. Os seus dados de contacto', '7. بيانات الاتصال الخاصة بك', '7. Tus datos de contacto'],
+  ['8. Cookies', '8. Cookies', '8. Cookies', '8. ملفات تعريف الارتباط', '8. Cookies'],
+  ['9. Your rights', '9. Vos droits', '9. Os seus direitos', '9. حقوقك', '9. Tus derechos'],
+  ['10. Account deletion', '10. Suppression du compte', '10. Eliminação da conta', '10. حذف الحساب', '10. Eliminación de la cuenta'],
+  ['11. Changes to this policy', '11. Modifications de cette politique', '11. Alterações a esta política', '11. تغييرات هذه السياسة', '11. Cambios en esta política'],
+  ['1. Acceptance', '1. Acceptation', '1. Aceitação', '1. القبول', '1. Aceptación'],
+  ['2. Who can use SportBridge', '2. Qui peut utiliser SportBridge', '2. Quem pode usar o SportBridge', '2. من يمكنه استخدام SportBridge', '2. Quién puede usar SportBridge'],
+  ['3. Acceptable use', '3. Utilisation autorisée', '3. Utilização aceitável', '3. الاستخدام المقبول', '3. Uso aceptable'],
+  ['4. No fee charging by agents', '4. Interdiction de facturer des frais par les agents', '4. Proibição de cobrança por agentes', '4. منع الوكلاء من فرض الرسوم', '4. Prohibición del cobro de tarifas por agentes'],
+  ['5. Verification', '5. Vérification', '5. Verificação', '5. التحقق', '5. Verificación'],
+  ['6. Content you post', '6. Contenu publié', '6. Conteúdo publicado', '6. المحتوى الذي تنشره', '6. Contenido que publicas'],
+  ['7. No payment processing', '7. Aucun traitement des paiements', '7. Sem processamento de pagamentos', '7. لا نعالج المدفوعات', '7. Sin procesamiento de pagos'],
+  ['8. Account suspension and termination', '8. Suspension et résiliation du compte', '8. Suspensão e encerramento da conta', '8. تعليق الحساب وإنهاؤه', '8. Suspensión y cancelación de la cuenta'],
+  ['9. Limitation of liability', '9. Limitation de responsabilité', '9. Limitação de responsabilidade', '9. تحديد المسؤولية', '9. Limitación de responsabilidad'],
+  ['10. Changes to these terms', '10. Modifications des conditions', '10. Alterações destes termos', '10. تغييرات هذه الشروط', '10. Cambios en estos términos'],
+  ['1. Age requirements', '1. Conditions d’âge', '1. Requisitos de idade', '1. متطلبات العمر', '1. Requisitos de edad'],
+  ['2. What data we collect about minors', '2. Données collectées sur les mineurs', '2. Dados que recolhemos sobre menores', '2. البيانات التي نجمعها عن القاصرين', '2. Datos que recopilamos sobre menores'],
+  ['3. How minor profiles are protected', '3. Protection des profils de mineurs', '3. Como protegemos os perfis de menores', '3. كيف نحمي ملفات القاصرين', '3. Cómo protegemos los perfiles de menores'],
+  ['4. Guardian consent', '4. Consentement du tuteur', '4. Consentimento do responsável', '4. موافقة ولي الأمر', '4. Consentimiento del tutor'],
+  ['5. Admin oversight of youth conversations', '5. Supervision des conversations impliquant des jeunes', '5. Supervisão administrativa das conversas com jovens', '5. إشراف الإدارة على محادثات الشباب', '5. Supervisión de conversaciones de menores'],
+  ['6. Reporting a concern', '6. Signaler un problème', '6. Comunicar uma preocupação', '6. الإبلاغ عن مخاوف', '6. Cómo informar de un problema'],
+  ['7. Content involving minors', '7. Contenu impliquant des mineurs', '7. Conteúdo que envolve menores', '7. محتوى يتضمن قاصرين', '7. Contenido relacionado con menores'],
+  ['8. Contact and reporting', '8. Contact et signalement', '8. Contacto e denúncias', '8. التواصل والإبلاغ', '8. Contacto y denuncias'],
+  ['Connecting players, clubs, academies, agents, scouts and coaches across the world. Free for players. Always.', 'Nous mettons en relation les joueurs, clubs, académies, agents, recruteurs et entraîneurs du monde entier. Gratuit pour les joueurs, toujours.', 'Ligamos jogadores, clubes, academias, agentes, olheiros e treinadores de todo o mundo. Grátis para jogadores, sempre.', 'نربط اللاعبين والأندية والأكاديميات والوكلاء والكشافة والمدربين حول العالم. مجانًا للاعبين دائمًا.', 'Conectamos a jugadores, clubes, academias, agentes, ojeadores y entrenadores de todo el mundo. Gratis para los jugadores, siempre.'],
+  ['SportBridge', 'SportBridge', 'SportBridge', 'SportBridge', 'SportBridge'],
+  ['SportBridge home', 'Accueil SportBridge', 'Página inicial SportBridge', 'الصفحة الرئيسية لـ SportBridge', 'Inicio de SportBridge'],
+  ['SportBridge is an independent platform and is not affiliated with FIFA.', 'SportBridge est une plateforme indépendante et n’est pas affiliée à la FIFA.', 'A SportBridge é uma plataforma independente e não é afiliada à FIFA.', 'SportBridge منصة مستقلة وغير تابعة للفيفا.', 'SportBridge es una plataforma independiente y no está afiliada a la FIFA.'],
+  ['Platform', 'Plateforme', 'Plataforma', 'المنصة', 'Plataforma'],
+  ['Legal', 'Mentions légales', 'Legal', 'قانوني', 'Información legal'],
+  ['World Clock', 'Horloge mondiale', 'Relógio mundial', 'الساعة العالمية', 'Reloj mundial'],
+  ['SportBridge. All rights reserved.', 'SportBridge. Tous droits réservés.', 'SportBridge. Todos os direitos reservados.', 'SportBridge. جميع الحقوق محفوظة.', 'SportBridge. Todos los derechos reservados.'],
+  ['Africa', 'Afrique', 'África', 'أفريقيا', 'África'],
+  ['Middle East', 'Moyen-Orient', 'Médio Oriente', 'الشرق الأوسط', 'Oriente Medio'],
+  ['Europe', 'Europe', 'Europa', 'أوروبا', 'Europa'],
+  ['North America', 'Amérique du Nord', 'América do Norte', 'أمريكا الشمالية', 'América del Norte'],
+  ['Central America & Caribbean', 'Amérique centrale et Caraïbes', 'América Central e Caraíbas', 'أمريكا الوسطى والكاريبي', 'América Central y el Caribe'],
+  ['South America', 'Amérique du Sud', 'América do Sul', 'أمريكا الجنوبية', 'América del Sur'],
+  ['Asia', 'Asie', 'Ásia', 'آسيا', 'Asia'],
+  ['Oceania', 'Océanie', 'Oceânia', 'أوقيانوسيا', 'Oceanía'],
+  ['Other (type below)', 'Autre (précisez ci-dessous)', 'Outro (escreva abaixo)', 'أخرى (اكتب أدناه)', 'Otro (escribe abajo)'],
+  ['Type country', 'Saisissez le pays', 'Escreva o país', 'اكتب اسم الدولة', 'Escribe el país'],
+  ['— Select country —', '— Sélectionner un pays —', '— Selecione um país —', '— اختر البلد —', '— Selecciona un país —'],
+]
+// Merge extra entries into the catalog at runtime
+_extraEntries.forEach(([source, ...values]) => {
+  const key = normalizeTranslationKey(source)
+  if (!catalog[key]) {
+    catalog[key] = Object.fromEntries(
+      Object.entries(languageIndexes).map(([language, index]) => [language, values[index - 1]])
+    )
+  }
+})
+
+let publicPageTranslationsPromise
+
+function loadPublicPageTranslations() {
+  if (!publicPageTranslationsPromise) {
+    publicPageTranslationsPromise = Promise.all([
+      import('./pageTranslationsPlayersScouts.js'),
+      import('./pageTranslationsAcademySafety.js'),
+      import('./pageTranslationsLegal.js'),
+    ]).then((modules) => {
+      for (const module of modules) {
+        for (const [source, french, portuguese, arabic, spanish] of module.default) {
+          const key = normalizeTranslationKey(source)
+          if (!catalog[key]) {
+            catalog[key] = { fr: french, pt: portuguese, ar: arabic, es: spanish }
+          }
+        }
+      }
+    })
+  }
+  return publicPageTranslationsPromise
+}

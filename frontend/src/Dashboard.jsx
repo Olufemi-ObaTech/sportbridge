@@ -12,10 +12,12 @@ import PostUpdateForm from './PostUpdateForm.jsx'
 import RecommendWithMediaForm from './RecommendWithMediaForm.jsx'
 import TryoutForm from './TryoutForm.jsx'
 import VerifyForm, { CvOnlyForm } from './VerifyForm.jsx'
+import { CityOptions, CountryOptions } from './LocationOptions.jsx'
 import { blockContactInfo } from './lib/uploadGuards'
-import { FOOTBALL_POSITIONS, REGIONS, STAFF_ROLES, AGENT_TYPES, ANALYST_SPECIALISATIONS } from './lib/features'
+import { FOOTBALL_POSITIONS, COUNTRIES, STAFF_ROLES, AGENT_TYPES, ANALYST_SPECIALISATIONS } from './lib/features'
 import { sendNotification } from './lib/notify'
 import { generateVerificationId } from './lib/verificationId'
+import AdminAiScoutPanel from './AdminAiScoutPanel.jsx'
 // ——— constants ————————————————————————————————————————————————————————————————
 
 const ROLE_LABELS = {
@@ -39,30 +41,6 @@ const ROLE_ICONS = {
 const ALL_ROLES = ['player', 'coach', 'agent', 'academy', 'sports_analyst', 'super_admin']
 
 const POSITIONS_FOOTBALL = FOOTBALL_POSITIONS
-const COUNTRIES = [
-  // Africa
-  'Nigeria','Ghana','South Africa','Kenya','Egypt','Senegal','Cameroon',
-  "Cote d'Ivoire",'Morocco','Algeria','Tunisia','Ethiopia','Tanzania',
-  'Uganda','Rwanda','Zambia','Zimbabwe','Mozambique','Angola',
-  'Sudan','Mali','Burkina Faso','Guinea','Benin','Togo','Congo DR','Gabon',
-  // Europe
-  'England','France','Germany','Spain','Portugal','Italy','Netherlands',
-  'Belgium','Turkey','Poland','Ukraine','Greece','Serbia','Norway',
-  'Sweden','Denmark','Switzerland','Austria','Czech Republic','Romania',
-  'Hungary','Croatia','Finland','Scotland','Wales','Ireland','Russia',
-  // Americas
-  'Brazil','Argentina','USA','Mexico','Colombia','Uruguay','Chile',
-  'Peru','Ecuador','Venezuela','Canada','Jamaica','Trinidad and Tobago',
-  // Asia & Middle East
-  'Japan','South Korea','China','India','Saudi Arabia','Qatar','UAE',
-  'Iran','Jordan','Lebanon','Kuwait','Bahrain','Indonesia','Thailand',
-  'Vietnam','Philippines','Malaysia','Singapore','Pakistan',
-  // Oceania
-  'Australia','New Zealand',
-  // Other — user types their own
-  'Other',
-]
-
 // Smart country select — shows free-text input when "Other" selected
 function CountrySelect({ value, onChange, id }) {
   const isCustom = value && value !== 'Other' && !COUNTRIES.includes(value)
@@ -70,7 +48,7 @@ function CountrySelect({ value, onChange, id }) {
     <div>
       <select className="form-select" value={isCustom ? 'Other' : value} onChange={e => onChange(e.target.value)} id={id}>
         <option value="">— Select country —</option>
-        {COUNTRIES.map(c => <option key={c} value={c}>{c === 'Other' ? 'Other (type below)' : c}</option>)}
+        <CountryOptions includeOther />
       </select>
       {(value === 'Other' || isCustom) && (
         <input className="form-control mt-2" placeholder="Type your country" aria-label="Other country"
@@ -567,6 +545,8 @@ function PlayerDashboard({ supabase, user, profile }) {
   const [saving,        setSaving]      = useState(false)
   const [notice,        setNotice]      = useState('')
   const [error,         setError]       = useState('')
+  const [guardianConsent, setGuardianConsent] = useState(false)
+  const [guardianConsentStorageError, setGuardianConsentStorageError] = useState('')
   const [loading,       setLoading]     = useState(true)
   const [activeTab,     setActiveTab]   = useState('profile')
   const [feedPrompt,    setFeedPrompt]  = useState('')
@@ -579,6 +559,17 @@ function PlayerDashboard({ supabase, user, profile }) {
   const [histSaving,    setHistSaving]  = useState(false)
   const [histError,     setHistError]   = useState('')
   const EMPTY_ENTRY = { club_name:'', season_from:'', season_to:'', appearances:'', goals:'', assists:'', clean_sheets:'', notes:'' }
+
+  useEffect(() => {
+    try {
+      setGuardianConsent(window.localStorage.getItem(`sb-guardian-consent-${user.id}`) === '1')
+      setGuardianConsentStorageError('')
+    } catch (storageError) {
+      console.error('Could not read guardian consent from browser storage.', storageError)
+      setGuardianConsent(false)
+      setGuardianConsentStorageError('Browser storage is unavailable. Enable site storage to record guardian consent.')
+    }
+  }, [user.id])
 
   useEffect(() => {
     let alive = true
@@ -641,6 +632,10 @@ function PlayerDashboard({ supabase, user, profile }) {
 
   const save = async (e) => {
     e.preventDefault()
+    if (['U13', 'U15', 'U17'].includes(draft.age_group) && !guardianConsent) {
+      setError('Guardian consent must be confirmed before saving this under-18 profile.')
+      return
+    }
     const ci = blockContactInfo(draft.bio, 'About / Bio') || blockContactInfo(draft.achievements, 'Achievements')
     if (ci) { setError(ci); return }
     setSaving(true); setError(''); setNotice('')
@@ -832,7 +827,7 @@ function PlayerDashboard({ supabase, user, profile }) {
               <Field label="Country (based in)">
                 <select className="form-select" value={draft.country} onChange={upd('country')}>
                   <option value="">— Select —</option>
-                  {COUNTRIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                  <CountryOptions includeOther />
                 </select>
                 {(draft.country === 'Other' || (draft.country && !COUNTRIES.includes(draft.country))) && (
                   <input className="form-control mt-1" placeholder="Type your country" value={COUNTRIES.includes(draft.country) ? '' : draft.country} onChange={e => setDraft(d => ({...d, country: e.target.value}))} />
@@ -841,7 +836,7 @@ function PlayerDashboard({ supabase, user, profile }) {
               <Field label="Region">
                 <select className="form-select" value={draft.region ?? ''} onChange={upd('region')}>
                   <option value="">— Select —</option>
-                  {REGIONS.map((r) => <option key={r} value={r}>{r}</option>)}
+                  <CityOptions />
                 </select>
               </Field>
               <Field label="Current club"><input className="form-control" value={draft.current_club} onChange={upd('current_club')} placeholder="e.g. FC Academy Lagos" /></Field>
@@ -889,9 +884,71 @@ function PlayerDashboard({ supabase, user, profile }) {
               </div>
             </FormRow>
           </SectionCard>
-          <button className="btn btn-primary px-5" type="submit" disabled={saving}>
+
+          {/* ── Guardian consent banner for under-18 players ─────────────── */}
+          {['U13', 'U15', 'U17'].includes(draft.age_group) && (() => {
+            const consentKey = `sb-guardian-consent-${user.id}`
+            return (
+              <div className="card p-4 mb-4" style={{ background: 'rgba(245,179,1,.08)', border: '2px solid #F5B301', borderRadius: 12 }}>
+                <div className="d-flex gap-3 align-items-start">
+                  <i className="bi bi-shield-exclamation flex-shrink-0" style={{ fontSize: 24, color: '#b45309' }} />
+                  <div>
+                    <div className="fw-bold mb-1" style={{ color: '#b45309' }}>⚠️ Minor player profile — parental consent required</div>
+                    <p className="small text-muted mb-3">
+                      This profile is set to <strong>{draft.age_group}</strong>. A parent or legal guardian must have
+                      given written consent for this account and all data shared here. SportBridge will
+                      request a signed consent form during the verification process.
+                    </p>
+                    <div className="form-check mb-3">
+                      <input
+                        className="form-check-input"
+                        type="checkbox"
+                        id="guardian-consent-check"
+                        checked={guardianConsent}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            try {
+                              window.localStorage.setItem(consentKey, '1')
+                              setGuardianConsent(true)
+                              setGuardianConsentStorageError('')
+                            } catch (storageError) {
+                              console.error('Could not save guardian consent to browser storage.', storageError)
+                              setGuardianConsent(false)
+                              setGuardianConsentStorageError('Browser storage is unavailable. Enable site storage to record guardian consent.')
+                            }
+                          } else {
+                            try {
+                              window.localStorage.removeItem(consentKey)
+                              setGuardianConsent(false)
+                              setGuardianConsentStorageError('')
+                            } catch (storageError) {
+                              console.error('Could not remove guardian consent from browser storage.', storageError)
+                              setGuardianConsent(false)
+                              setGuardianConsentStorageError('Browser storage is unavailable. Guardian consent could not be updated.')
+                            }
+                          }
+                        }}
+                      />
+                      <label className="form-check-label small fw-semibold" htmlFor="guardian-consent-check">
+                        I confirm that a parent or guardian has given written consent for this account and the data shared here.
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )
+          })()}
+
+          {guardianConsentStorageError && (
+            <div className="alert alert-danger py-2 small" role="alert">{guardianConsentStorageError}</div>
+          )}
+          <button className="btn btn-primary px-5" type="submit"
+            disabled={saving || (['U13','U15','U17'].includes(draft.age_group) && !guardianConsent)}>
             {saving ? <><span className="spinner-border spinner-border-sm me-2" />Saving…</> : <><i className="bi bi-check2 me-2" />Save profile</>}
           </button>
+          {['U13','U15','U17'].includes(draft.age_group) && !guardianConsent && (
+            <div className="small text-warning mt-2"><i className="bi bi-exclamation-triangle me-1" />Tick the parental consent checkbox above to save.</div>
+          )}
           {feedPrompt && (
             <ActivityFeedPost supabase={supabase} user={user}
               activityText={feedPrompt} onDone={() => setFeedPrompt('')} />
@@ -1111,9 +1168,9 @@ function CoachDashboard({ supabase, user, profile }) {
       supabase.from('coach_profiles')
         .select('id, full_name, sport, preferred_role, experience_years, current_club, nationality, gender, about, achievements, badges, open_to_work, linkedin, is_public, facebook_url, instagram_url, twitter_url, youtube_url, tiktok_url, website_url')
         .eq('user_id', user.id).maybeSingle(),
-      supabase.from('applications').select('id', { count: 'exact', head: true }).eq('applicant_id', user.id),
-      supabase.from('applications').select('id', { count: 'exact', head: true }).eq('applicant_id', user.id).eq('status', 'shortlisted'),
-      supabase.from('applications').select('id', { count: 'exact', head: true }).eq('applicant_id', user.id).eq('status', 'hired'),
+      supabase.from('applications').select('id', { count: 'exact', head: true }).eq('applicant_user_id', user.id),
+      supabase.from('applications').select('id', { count: 'exact', head: true }).eq('applicant_user_id', user.id).eq('status', 'shortlisted'),
+      supabase.from('applications').select('id', { count: 'exact', head: true }).eq('applicant_user_id', user.id).eq('status', 'hired'),
     ]).then(([{ data, error: err }, { count: aC }, { count: sC }, { count: hC }]) => {
       if (!alive) return
       if (err) setError(err.message)
@@ -1282,7 +1339,7 @@ function CoachDashboard({ supabase, user, profile }) {
               <Field label="Current club"><input className="form-control" value={draft.current_club} onChange={upd('current_club')} /></Field>
               <Field label="Nationality">
                 <select className="form-select" value={draft.nationality} onChange={upd('nationality')}>
-                  <option value="">— Select —</option>{COUNTRIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                  <option value="">— Select —</option><CountryOptions includeOther />
                 </select>
               </Field>
               <Field label="Gender">
@@ -1463,15 +1520,19 @@ function AgentDashboard({ supabase, user, profile }) {
       supabase.from('watchlists').select('id', { count: 'exact', head: true }).eq('owner_id', user.id),
       supabase.from('access_requests').select('id', { count: 'exact', head: true }).eq('agent_user_id', user.id).eq('status', 'approved'),
       supabase.from('access_requests').select('id', { count: 'exact', head: true }).eq('agent_user_id', user.id).eq('status', 'pending'),
-      supabase.from('agent_ratings').select('rating').eq('agent_user_id', user.id),
-    ]).then(([{ data: a, error: ae }, { count: wCount, error: we }, { count: grantedCount }, { count: pendingCount }, { data: ratings }]) => {
+    ]).then(async ([{ data: a, error: ae }, { count: wCount, error: we }, { count: grantedCount }, { count: pendingCount }]) => {
+      if (!alive) return
+      const { data: ratings, error: ratingError } = a?.id
+        ? await supabase.from('agent_ratings').select('score').eq('agent_profile_id', a.id)
+        : { data: [], error: null }
       if (!alive) return
       if (ae) setError(ae.message)
+      if (ratingError) setError(ratingError.message)
       if (!we) setWatchlistCount(wCount ?? 0)
       setGrantedCount(grantedCount ?? 0)
       setPendingCount(pendingCount ?? 0)
       if (ratings && ratings.length > 0) {
-        const avg = ratings.reduce((s, r) => s + (r.rating ?? 0), 0) / ratings.length
+        const avg = ratings.reduce((s, r) => s + (r.score ?? 0), 0) / ratings.length
         setAvgRating(avg.toFixed(1))
       } else {
         setAvgRating(null)
@@ -1593,7 +1654,7 @@ function AgentDashboard({ supabase, user, profile }) {
               <Field label="Years of experience"><input className="form-control" type="number" min="0" max="60" value={draft.experience_years} onChange={upd('experience_years')} /></Field>
               <Field label="Nationality">
                 <select className="form-select" value={draft.nationality} onChange={upd('nationality')}>
-                  <option value="">— Select —</option>{COUNTRIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                  <option value="">— Select —</option><CountryOptions includeOther />
                 </select>
               </Field>
               <Field label="Gender">
@@ -1716,7 +1777,7 @@ function AcademyDashboard({ supabase, user, profile }) {
             supabase.from('players').select('id', { count: 'exact', head: true }).eq('academy_id', ac.id),
             supabase.from('jobs').select('id', { count: 'exact', head: true }).eq('posted_by', user.id).eq('status', 'open'),
             supabase.from('access_requests').select('id', { count: 'exact', head: true }).eq('agent_user_id', user.id),
-            supabase.from('tryouts').select('id', { count: 'exact', head: true }).eq('posted_by', user.id).eq('status', 'open'),
+            supabase.from('opportunities').select('id', { count: 'exact', head: true }).eq('posted_by', user.id).eq('status', 'open'),
           ])
           clubData = cl; playerCount = pc ?? 0; jobCount = jc ?? 0
           accessReqs = arc ?? 0; trials = tc ?? 0
@@ -1875,7 +1936,7 @@ function AcademyDashboard({ supabase, user, profile }) {
               <Field label="Year founded" col="col-12 col-md-4"><input className="form-control" type="number" min="1800" max={new Date().getFullYear()} value={draft.year_founded} onChange={upd('year_founded')} /></Field>
               <Field label="Country">
                 <select className="form-select" value={draft.country} onChange={upd('country')}>
-                  <option value="">— Select —</option>{COUNTRIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                  <option value="">— Select —</option><CountryOptions includeOther />
                 </select>
               </Field>
               <Field label="State / Region"><input className="form-control" value={draft.state} onChange={upd('state')} /></Field>
@@ -2174,7 +2235,7 @@ function SportsAnalystDashboard({ supabase, user, profile }) {
               <Field label="Current club / team"><input className="form-control" value={draft.current_club} onChange={upd('current_club')} /></Field>
               <Field label="Nationality">
                 <select className="form-select" value={draft.nationality} onChange={upd('nationality')}>
-                  <option value="">— Select —</option>{COUNTRIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                  <option value="">— Select —</option><CountryOptions includeOther />
                 </select>
               </Field>
               <Field label="Gender">
@@ -2378,6 +2439,259 @@ function AdminMessageForm({ repId, reporter, reported, onSend, saving }) {
       <div className="small text-muted">
         <i className="bi bi-info-circle me-1" />Sends directly to their inbox + notification.
       </div>
+    </div>
+  )
+}
+
+// ——— Admin Youth Conversations — Adult ↔ Minor oversight ———————————————————————
+// Queries conversations where one party is an adult role and the other is a
+// minor player (age_group U13/U15/U17). Admin can read all messages.
+
+const MINOR_GROUPS = new Set(['U13', 'U15', 'U17'])
+const ADULT_ROLES  = new Set(['agent', 'coach', 'academy', 'sports_analyst'])
+
+function AdminYouthConversations({ supabase }) {
+  const [convs,       setConvs]       = useState([])
+  const [loading,     setLoading]     = useState(true)
+  const [activeConv,  setActiveConv]  = useState(null)
+  const [messages,    setMessages]    = useState([])
+  const [msgLoading,  setMsgLoading]  = useState(false)
+  const [profileMap,  setProfileMap]  = useState({})
+  const [error,       setError]       = useState('')
+  const [now,         setNow]         = useState(0)
+
+  useEffect(() => {
+    const refreshNow = () => setNow(Date.now())
+    refreshNow()
+    const timer = window.setInterval(refreshNow, 60000)
+    return () => window.clearInterval(timer)
+  }, [])
+
+  useEffect(() => {
+    if (!supabase) { setLoading(false); return }
+    let alive = true
+
+    const load = async () => {
+      setLoading(true)
+      setError('')
+
+      // 1. Get all conversations
+      const { data: allConvs, error: ce } = await supabase
+        .from('conversations')
+        .select('id, subject, last_message_at, initiator_id, recipient_id, created_at')
+        .order('last_message_at', { ascending: false })
+        .limit(500)
+
+      if (!alive) return
+      if (ce) { setError(ce.message); setLoading(false); return }
+      if (!allConvs?.length) { setConvs([]); setLoading(false); return }
+
+      // 2. Collect all user IDs
+      const allIds = [...new Set([
+        ...allConvs.map(c => c.initiator_id),
+        ...allConvs.map(c => c.recipient_id),
+      ].filter(Boolean))]
+
+      // 3. Fetch profiles in chunks
+      const profRows = []
+      for (let i = 0; i < allIds.length; i += 100) {
+        const { data: rows, error: profileError } = await supabase
+          .from('profiles')
+          .select('id, full_name, role, verification_status')
+          .in('id', allIds.slice(i, i + 100))
+        if (profileError) {
+          if (alive) { setError(`Could not load conversation profiles: ${profileError.message}`); setLoading(false) }
+          return
+        }
+        if (rows) profRows.push(...rows)
+      }
+      const pMap = Object.fromEntries(profRows.map(p => [p.id, p]))
+
+      // 4. Fetch player age_groups for player-role users
+      const playerProfileIds = profRows.filter(p => p.role === 'player').map(p => p.id)
+      const ageGroupMap = {}
+      for (let i = 0; i < playerProfileIds.length; i += 100) {
+        const { data: rows, error: playerError } = await supabase
+          .from('players')
+          .select('profile_id, age_group')
+          .in('profile_id', playerProfileIds.slice(i, i + 100))
+        if (playerError) {
+          if (alive) { setError(`Could not verify player age groups: ${playerError.message}`); setLoading(false) }
+          return
+        }
+        ;(rows ?? []).forEach(r => { if (r.profile_id) ageGroupMap[r.profile_id] = r.age_group })
+      }
+
+      // 5. Filter to adult ↔ minor conversations
+      const youthConvs = allConvs.filter(c => {
+        const A = pMap[c.initiator_id]
+        const B = pMap[c.recipient_id]
+        if (!A || !B) return false
+        const aIsAdult  = ADULT_ROLES.has(A.role)
+        const bIsMinor  = B.role === 'player' && MINOR_GROUPS.has(ageGroupMap[B.id])
+        const bIsAdult  = ADULT_ROLES.has(B.role)
+        const aIsMinor  = A.role === 'player' && MINOR_GROUPS.has(ageGroupMap[A.id])
+        return (aIsAdult && bIsMinor) || (bIsAdult && aIsMinor)
+      })
+
+      if (!alive) return
+      setProfileMap(pMap)
+      setConvs(youthConvs)
+      const missingProfiles = allIds.filter(id => !pMap[id]).length
+      const missingPlayerAges = playerProfileIds.filter(id => !ageGroupMap[id]).length
+      if (missingProfiles || missingPlayerAges) {
+        setError(`Results may be incomplete: ${missingProfiles} profile record(s) and ${missingPlayerAges} player age record(s) could not be verified.`)
+      }
+      setLoading(false)
+    }
+
+    load()
+    return () => { alive = false }
+  }, [supabase])
+
+  // Load messages when a conversation is selected
+  useEffect(() => {
+    if (!supabase || !activeConv) return
+    let alive = true
+    setMsgLoading(true)
+    supabase.from('messages')
+      .select('id, content, sender_id, created_at')
+      .eq('conversation_id', activeConv.id)
+      .order('created_at', { ascending: true })
+      .then(({ data, error: messageError }) => {
+        if (!alive) return
+        if (messageError) {
+          setError(`Could not load conversation messages: ${messageError.message}`)
+          setMessages([])
+        } else {
+          setMessages(data ?? [])
+        }
+        setMsgLoading(false)
+      })
+    return () => { alive = false }
+  }, [supabase, activeConv])
+
+  const timeAgoShort = (iso) => {
+    if (!iso) return ''
+    const timestamp = new Date(iso).getTime()
+    if (!now || !Number.isFinite(timestamp)) return ''
+    const diff = Math.max(0, Math.floor((now - timestamp) / 1000))
+    if (diff < 60)    return 'just now'
+    if (diff < 3600)  return `${Math.floor(diff / 60)}m`
+    if (diff < 86400) return `${Math.floor(diff / 3600)}h`
+    return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+  }
+
+  return (
+    <div className="card p-4">
+      <div className="d-flex align-items-center gap-3 mb-4 flex-wrap">
+        <div>
+          <h2 className="h5 fw-bold mb-0 d-flex align-items-center gap-2" style={{ color: 'var(--fc-blue-700)' }}>
+            <i className="bi bi-person-hearts text-danger" />Youth Conversations
+          </h2>
+          <p className="text-muted small mb-0 mt-1">
+            Conversations between adult professionals and minor players (U13/U15/U17). Admin read-only access.
+          </p>
+        </div>
+        {convs.length > 0 && (
+          <span className="badge text-bg-danger ms-auto px-3 py-2">{convs.length} flagged conversation{convs.length !== 1 ? 's' : ''}</span>
+        )}
+      </div>
+
+      {error && <div className="alert alert-danger small">{error}</div>}
+
+      {loading ? (
+        <div className="text-center py-5 text-muted">
+          <span className="spinner-border spinner-border-sm me-2" />Loading conversations…
+        </div>
+      ) : convs.length === 0 ? (
+        <div className="text-center py-5 text-muted">
+          <i className="bi bi-shield-check fs-2 d-block mb-3 text-success" />
+          <p className="fw-semibold mb-1">No adult ↔ minor conversations found</p>
+          <p className="small">The messaging block is working. No adult professionals have active conversations with minor players.</p>
+        </div>
+      ) : (
+        <div className="row g-0" style={{ minHeight: 400 }}>
+          {/* Conversation list */}
+          <div className={`col-12 col-md-5 border-end ${activeConv ? 'd-none d-md-block' : ''}`}
+            style={{ maxHeight: 600, overflowY: 'auto' }}>
+            {convs.map(c => {
+              const A = profileMap[c.initiator_id] ?? {}
+              const B = profileMap[c.recipient_id]  ?? {}
+              const isActive = activeConv?.id === c.id
+              return (
+                <button key={c.id} type="button"
+                  className={`w-100 text-start border-0 border-bottom px-3 py-3 ${isActive ? 'bg-danger bg-opacity-10' : 'bg-transparent'}`}
+                  onClick={() => setActiveConv(c)}>
+                  <div className="d-flex align-items-center gap-2 mb-1">
+                    <span className="badge text-bg-danger" style={{ fontSize: 10 }}>⚠️ Adult ↔ Minor</span>
+                    <span className="text-muted ms-auto" style={{ fontSize: 10 }}>{timeAgoShort(c.last_message_at)}</span>
+                  </div>
+                  <div className="small fw-semibold text-truncate">
+                    {A.full_name || 'Unknown'} <span className="text-muted fw-normal">({A.role})</span>
+                    <span className="mx-1">↔</span>
+                    {B.full_name || 'Unknown'} <span className="text-muted fw-normal">({B.role})</span>
+                  </div>
+                  {c.subject && <div className="text-muted text-truncate" style={{ fontSize: 11 }}>{c.subject}</div>}
+                </button>
+              )
+            })}
+          </div>
+
+          {/* Message thread */}
+          <div className={`col-12 col-md-7 d-flex flex-column ${!activeConv ? 'd-none d-md-flex' : 'd-flex'}`}
+            style={{ maxHeight: 600 }}>
+            {!activeConv ? (
+              <div className="flex-grow-1 d-flex align-items-center justify-content-center text-muted">
+                <div className="text-center">
+                  <i className="bi bi-chat-square-text fs-2 d-block mb-2 opacity-25" />
+                  <p className="small">Select a conversation to read messages</p>
+                </div>
+              </div>
+            ) : (
+              <>
+                {/* Header */}
+                <div className="px-3 py-2 border-bottom bg-danger bg-opacity-10 d-flex align-items-center gap-2">
+                  <button className="btn btn-link p-0 d-md-none me-1 text-muted" type="button"
+                    onClick={() => setActiveConv(null)}>
+                    <i className="bi bi-arrow-left" />
+                  </button>
+                  <i className="bi bi-person-hearts text-danger" />
+                  <div className="flex-grow-1 small">
+                    <strong>{profileMap[activeConv.initiator_id]?.full_name}</strong>
+                    {' ↔ '}
+                    <strong>{profileMap[activeConv.recipient_id]?.full_name}</strong>
+                  </div>
+                  <span className="badge text-bg-danger" style={{ fontSize: 10 }}>Admin read-only</span>
+                </div>
+
+                {/* Messages */}
+                <div className="flex-grow-1 overflow-auto px-3 py-3 d-flex flex-column gap-2">
+                  {msgLoading ? (
+                    <div className="text-center text-muted py-4">
+                      <span className="spinner-border spinner-border-sm me-2" />Loading…
+                    </div>
+                  ) : messages.length === 0 ? (
+                    <div className="text-center text-muted py-4">No messages yet.</div>
+                  ) : messages.map(msg => {
+                    const senderName = profileMap[msg.sender_id]?.full_name || 'Unknown'
+                    return (
+                      <div key={msg.id} className="d-flex flex-column mb-2">
+                        <span className="small text-muted mb-1">
+                          <strong>{senderName}</strong> · {new Date(msg.created_at).toLocaleString('en-GB')}
+                        </span>
+                        <div className="px-3 py-2 rounded-3 bg-body-secondary" style={{ fontSize: 14, lineHeight: 1.5, maxWidth: '85%' }}>
+                          <div style={{ whiteSpace: 'pre-wrap' }}>{msg.content}</div>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   )
 }
@@ -3054,8 +3368,10 @@ function AdminDashboard({ supabase, user }) {
     ['security',     'bi-shield-exclamation', `Security${securityEventCount > 0 ? ` (${securityEventCount})` : ''}`],
     ['duplicates',   'bi-files',               'Duplicates'],
     ['flagged',      'bi-exclamation-triangle-fill', 'Fee-Flagged'],
+    ['youth',        'bi-person-hearts',       '⚠️ Youth Convs'],
     ['education',    'bi-mortarboard-fill',    'Sport Education'],
     ['groups',       'bi-collection',          'Groups'],
+    ['ai_scout',     'bi-robot',               '🤖 AI Scout Reports'],
   ]
   return (
     <>
@@ -4665,6 +4981,16 @@ function AdminDashboard({ supabase, user }) {
 
       {activeTab === 'groups' && (
         <GroupsPage supabase={supabase} user={user} embedded />
+      )}
+
+      {/* ── Youth Conversations — Adult ↔ Minor oversight ── */}
+      {activeTab === 'youth' && (
+        <AdminYouthConversations supabase={supabase} />
+      )}
+
+      {/* ── AI Scout Reports ── */}
+      {activeTab === 'ai_scout' && (
+        <AdminAiScoutPanel supabase={supabase} user={user} />
       )}
 
     </>

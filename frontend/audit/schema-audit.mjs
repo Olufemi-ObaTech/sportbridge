@@ -74,7 +74,6 @@ for (const file of sqlFiles) {
     tables.get(tName).add(normIdent(m[1]))
   }
 
-  const bucketRe = /insert\s+into\s+storage\.buckets/gi
   let bi = 0
   while ((bi = sql.toLowerCase().indexOf('insert into storage.buckets', bi)) !== -1) {
     const chunk = sql.slice(bi, bi + 600)

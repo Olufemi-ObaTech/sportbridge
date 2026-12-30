@@ -15,10 +15,11 @@ import { useState } from 'react'
 import {
   FOOTBALL_POSITIONS,
   AGE_GROUPS,
-  REGIONS,
+  CURRENCIES,
   containsFraudKeywords,
   isFeeAboveThreshold,
 } from './lib/features'
+import { CityOptions } from './LocationOptions.jsx'
 import { blockContactInfo, validateImage, guardedUpload } from './lib/uploadGuards'
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
@@ -46,10 +47,24 @@ const BLANK = {
   feeAmount:    '',
   feeCurrency:  'NGN',
   feeBreakdown: '',
+  skipFeedPost: false,
 }
 
-export default function TryoutForm({ supabase, user, profile, onVerify, onSaved }) {
-  const [form,      setForm]      = useState(BLANK)
+export default function TryoutForm({ supabase, user, profile, onVerify, onSaved, initialTryout, onCancel }) {
+  const [form,      setForm]      = useState(() => initialTryout ? {
+    ...BLANK,
+    title: initialTryout.title || '',
+    position: initialTryout.position || '',
+    ageGroup: initialTryout.age_group || '',
+    region: initialTryout.region || '',
+    venue: initialTryout.venue || '',
+    tryoutDate: initialTryout.tryout_date || '',
+    gender: initialTryout.gender || '',
+    description: initialTryout.description || '',
+    feeAmount: initialTryout.fee_amount || '',
+    feeCurrency: initialTryout.fee_currency || 'NGN',
+    feeBreakdown: initialTryout.fee_breakdown || '',
+  } : BLANK)
   const [flyers,    setFlyers]    = useState([])  // { file, preview, error }
   const [venuePics, setVenuePics] = useState([])  // { file, preview, error }
   const [saving,    setSaving]    = useState(false)
@@ -94,7 +109,7 @@ export default function TryoutForm({ supabase, user, profile, onVerify, onSaved 
     setNotice('')
     setFlagged(false)
 
-    if (profile?.verification_status !== 'verified' || !['academy', 'agent'].includes(profile?.role)) {
+    if (!initialTryout && (profile?.verification_status !== 'verified' || !['academy', 'agent'].includes(profile?.role))) {
       setError('Only verified academies/clubs and agents/scouts can publish tryouts.')
       return
     }
@@ -146,7 +161,7 @@ export default function TryoutForm({ supabase, user, profile, onVerify, onSaved 
       const status       = isFlagged ? 'pending_approval' : 'open'
 
       const payload = {
-        posted_by:       user.id,
+        posted_by:       initialTryout?.posted_by || user.id,
         type:            'tryout',
         sport:           'football',
         title:           form.title.trim(),
@@ -160,26 +175,51 @@ export default function TryoutForm({ supabase, user, profile, onVerify, onSaved 
         fee_amount:      hasFee ? Number(form.feeAmount) : 0,
         fee_currency:    form.feeCurrency,
         fee_breakdown:   hasFee ? form.feeBreakdown.trim() : null,
-        flyer_pictures:  flyerUrls,
-        venue_pictures:  venueUrls,
+        flyer_pictures:  [...(initialTryout?.flyer_pictures || []), ...flyerUrls],
+        venue_pictures:  [...(initialTryout?.venue_pictures || []), ...venueUrls],
         status,
         is_fee_flagged:  isFlagged,
-        created_at:      new Date().toISOString(),
+        ...(initialTryout ? {} : { created_at: new Date().toISOString() }),
       }
 
-      const { error: dbErr } = await supabase.from('opportunities').insert(payload)
+      const { error: dbErr } = initialTryout
+        ? await supabase.from('opportunities').update(payload).eq('id', initialTryout.id)
+        : await supabase.from('opportunities').insert(payload)
       if (dbErr) { setError(dbErr.message); setSaving(false); return }
 
       if (isFlagged) {
         setFlagged(true)
         setNotice('Your tryout has been submitted and is pending admin review. This is normal for tryouts with fees or specific wording — we\'ll approve it quickly.')
       } else {
+        // Auto-post to Community Feed
+        if (!initialTryout && !form.skipFeedPost) {
+          const feedContent = [
+            '⚽ New Tryout Posted',
+            '',
+            'Title: ' + form.title.trim(),
+            'Position: ' + (form.position || 'All positions'),
+            'Region: ' + form.region,
+            'Date: ' + (form.tryoutDate || 'To be announced'),
+            '',
+            'See the SportBridge Tryouts board for details.',
+          ].join('\n')
+          const { error: feedError } = await supabase.from('feed_posts').insert({
+            author_id: user.id,
+            sport: 'football',
+            content: feedContent,
+            media_urls: flyerUrls.length > 0 ? flyerUrls.map((url) => ({ url, type: 'image' })) : [],
+            visibility: 'public',
+            status: 'published',
+          })
+          if (feedError) console.warn('Could not publish tryout feed post:', feedError.message)
+        }
         setNotice('Tryout posted successfully! It\'s now live on the board.')
       }
 
       setForm(BLANK)
       setFlyers([])
       setVenuePics([])
+      if (initialTryout) onCancel?.()
       onSaved?.()
     } catch (err) {
       setError(err.message || 'Something went wrong. Please try again.')
@@ -188,7 +228,7 @@ export default function TryoutForm({ supabase, user, profile, onVerify, onSaved 
     }
   }
 
-  if (profile?.verification_status !== 'verified') {
+  if (!initialTryout && profile?.verification_status !== 'verified') {
     return (
       <div className="alert alert-warning d-flex justify-content-between align-items-center gap-3">
         <span>Complete verification before publishing tryouts or player-search opportunities.</span>
@@ -264,7 +304,7 @@ export default function TryoutForm({ supabase, user, profile, onVerify, onSaved 
         <Field label="Region" required>
           <select className="form-select" value={form.region} onChange={upd('region')} required>
             <option value="">— Select region —</option>
-            {REGIONS.map((r) => <option key={r} value={r}>{r}</option>)}
+            <CityOptions />
           </select>
         </Field>
 
@@ -321,11 +361,9 @@ export default function TryoutForm({ supabase, user, profile, onVerify, onSaved 
                     onChange={upd('feeCurrency')}
                     aria-label="Currency"
                   >
-                    <option value="NGN">₦</option>
-                    <option value="USD">$</option>
-                    <option value="GBP">£</option>
-                    <option value="EUR">€</option>
-                    <option value="GHS">₵</option>
+                    {CURRENCIES.map(({ code, symbol }) => (
+                      <option key={code} value={code}>{symbol} {code}</option>
+                    ))}
                   </select>
                   <input
                     className="form-control"
@@ -420,11 +458,16 @@ export default function TryoutForm({ supabase, user, profile, onVerify, onSaved 
 
         {/* ── Submit ───────────────────────────────────────────────────── */}
         <div className="col-12 pt-2">
+          <div className="form-check form-switch mb-3">
+            <input className="form-check-input" type="checkbox" id="tryout-skip-feed-post" checked={form.skipFeedPost} onChange={upd('skipFeedPost')} />
+            <label className="form-check-label" htmlFor="tryout-skip-feed-post">Do not share this tryout to the community feed</label>
+          </div>
           <button className="btn btn-primary px-5" type="submit" disabled={saving || !supabase}>
             {saving
-              ? <><span className="spinner-border spinner-border-sm me-2" />Posting…</>
-              : <><i className="bi bi-calendar2-plus me-2" />Post tryout</>}
+              ? <><span className="spinner-border spinner-border-sm me-2" />{initialTryout ? 'Saving…' : 'Posting…'}</>
+              : <><i className={`bi ${initialTryout ? 'bi-save' : 'bi-calendar2-plus'} me-2`} />{initialTryout ? 'Save changes' : 'Post tryout'}</>}
           </button>
+          {initialTryout && <button className="btn btn-outline-secondary ms-2" type="button" onClick={onCancel}>Cancel</button>}
           {hasFee && (
             <span className="ms-3 small text-warning">
               <i className="bi bi-hourglass-split me-1" />Paid tryouts go to admin review first

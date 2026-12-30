@@ -13,10 +13,12 @@ import { useState, useEffect } from 'react'
 import {
   FOOTBALL_POSITIONS,
   AGE_GROUPS,
-  REGIONS,
+  COUNTRIES,
   STAFF_ROLES,
+  CURRENCIES,
   containsFraudKeywords,
 } from './lib/features'
+import { CityOptions, CountryOptions } from './LocationOptions.jsx'
 import { blockContactInfo, validateImage, validateCV, guardedUpload } from './lib/uploadGuards'
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
@@ -40,6 +42,7 @@ const BLANK = {
   ageGroup:    '',
   region:      '',
   budget:      '',
+  currency:    'USD',
   freeAgentOnly: false,
   country:     '',
   nationality: '',
@@ -51,12 +54,30 @@ const BLANK = {
   salary:      '',
   // Common
   description: '',
+  skipFeedPost: false,
 }
 
-export default function JobPostForm({ supabase, user, profile, onVerify, onSaved }) {
+export default function JobPostForm({ supabase, user, profile, onVerify, onSaved, initialJob, onCancel }) {
   const [form,      setForm]      = useState(() => ({
     ...BLANK,
     jobType: ['coach', 'sports_analyst'].includes(profile?.role) ? 'seeking_job' : 'player_needed',
+    ...(initialJob ? {
+      jobType: initialJob.job_type || 'player_needed',
+      position: initialJob.player_position || '',
+      ageGroup: initialJob.age_group || '',
+      region: initialJob.region || '',
+      budget: initialJob.budget ?? '',
+      currency: initialJob.currency || 'USD',
+      freeAgentOnly: Boolean(initialJob.free_agent_only),
+      country: initialJob.country || '',
+      nationality: initialJob.nationality || '',
+      workType: initialJob.work_type || 'full_time',
+      staffRole: initialJob.staff_role || '',
+      licenseRequired: Boolean(initialJob.license_required),
+      ageGroupToCoach: initialJob.job_type === 'player_needed' ? '' : initialJob.age_group || '',
+      salary: initialJob.salary ?? '',
+      description: initialJob.description || '',
+    } : {}),
   }))
   const [images,    setImages]    = useState([])
   const [clubCv,    setClubCv]    = useState(null)
@@ -114,8 +135,14 @@ export default function JobPostForm({ supabase, user, profile, onVerify, onSaved
     setError('')
     setNotice('')
 
-    if (profile?.verification_status !== 'verified') {
+    if (!initialJob && profile?.verification_status !== 'verified') {
       setError('Complete verification before posting a job or job-seeker listing.')
+      return
+    }
+
+    // Role guard: only coaches and analysts can post seeking_job
+    if (form.jobType === 'seeking_job' && !['coach', 'sports_analyst'].includes(profile?.role)) {
+      setError('Only coaches and sports analysts can post job-seeking listings.')
       return
     }
 
@@ -169,9 +196,10 @@ export default function JobPostForm({ supabase, user, profile, onVerify, onSaved
 
       // Insert job
       const payload = {
-        posted_by:           user.id,
-        posted_by_user_id:   user.id,
-        club_id:             clubId || null,
+        posted_by:           initialJob?.posted_by || user.id,
+        posted_by_user_id:   initialJob?.posted_by_user_id || user.id,
+        title: (form.jobType === 'player_needed' ? 'Player Needed: ' + (form.position || 'Open') : form.jobType === 'staff_needed' ? 'Staff Needed: ' + (form.staffRole || 'Role') : 'Seeking: ' + (form.staffRole || 'Role')).slice(0, 200),
+        club_id:             initialJob?.club_id || clubId || null,
         sport:               'football',
         job_type:            form.jobType,
         player_position:     form.jobType === 'player_needed' ? form.position     : null,
@@ -183,23 +211,48 @@ export default function JobPostForm({ supabase, user, profile, onVerify, onSaved
         work_type:           form.workType,
         budget:              form.jobType === 'player_needed' && form.budget ? Number(form.budget)   : null,
         salary:              form.jobType !== 'player_needed' && form.salary ? Number(form.salary)   : null,
+        currency:            form.currency,
         free_agent_only:     form.jobType === 'player_needed' ? form.freeAgentOnly : false,
         license_required:    form.jobType === 'staff_needed'  ? form.licenseRequired : false,
         description:         form.description.trim(),
-        facility_pictures:   imageUrls,
-        club_cv_url:         clubCvUrl,
+        facility_pictures:   [...(initialJob?.facility_pictures || []), ...imageUrls],
+        club_cv_url:         clubCvUrl || initialJob?.club_cv_url || null,
         status:              'open',
-        is_verified:         false,
-        created_at:          new Date().toISOString(),
+        is_verified:         initialJob?.is_verified ?? false,
+        ...(initialJob ? {} : { created_at: new Date().toISOString() }),
       }
 
-      const { error: dbErr } = await supabase.from('jobs').insert(payload)
+      const { error: dbErr } = initialJob
+        ? await supabase.from('jobs').update(payload).eq('id', initialJob.id)
+        : await supabase.from('jobs').insert(payload)
       if (dbErr) { setError(dbErr.message); setSaving(false); return }
 
-      setNotice('Job posted successfully! It will appear in the job board shortly.')
+      if (!initialJob && !form.skipFeedPost) {
+        const feedContent = [
+          '⚽ New Job Opportunity',
+          '',
+          'Title: ' + payload.title,
+          'Role: ' + (form.jobType === 'player_needed' ? form.position : form.staffRole),
+          'Region: ' + form.region,
+          '',
+          'See the SportBridge Jobs board for details.',
+        ].join('\n')
+        const { error: feedError } = await supabase.from('feed_posts').insert({
+          author_id: user.id,
+          sport: 'football',
+          content: feedContent,
+          media_urls: imageUrls.map((url) => ({ url, type: 'image' })),
+          visibility: 'public',
+          status: 'published',
+        })
+        if (feedError) console.warn('Could not publish job feed post:', feedError.message)
+      }
+
       setForm({ ...BLANK, jobType: ['coach', 'sports_analyst'].includes(profile.role) ? 'seeking_job' : 'player_needed' })
       setImages([])
       setClubCv(null)
+      setNotice(initialJob ? 'Job updated successfully!' : 'Job posted successfully!')
+      if (initialJob) onCancel?.()
       onSaved?.()
     } catch (err) {
       setError(err.message || 'Something went wrong. Please try again.')
@@ -208,7 +261,7 @@ export default function JobPostForm({ supabase, user, profile, onVerify, onSaved
     }
   }
 
-  if (profile?.verification_status !== 'verified') {
+  if (!initialJob && profile?.verification_status !== 'verified') {
     return (
       <div className="alert alert-warning d-flex justify-content-between align-items-center gap-3">
         <span>Verify your account before posting job openings or job-seeker availability.</span>
@@ -217,7 +270,9 @@ export default function JobPostForm({ supabase, user, profile, onVerify, onSaved
     )
   }
 
-  const jobTypes = profile.role === 'academy'
+  const jobTypes = initialJob
+    ? [{ v: form.jobType, label: form.jobType === 'player_needed' ? 'Player Needed' : form.jobType === 'staff_needed' ? 'Staff Needed' : 'I am seeking a role', icon: 'bi-briefcase' }]
+    : profile.role === 'academy'
     ? [
         { v: 'player_needed', label: 'Player Needed', icon: 'bi-person-arms-up' },
         { v: 'staff_needed', label: 'Staff Needed', icon: 'bi-clipboard2-pulse' },
@@ -271,13 +326,18 @@ export default function JobPostForm({ supabase, user, profile, onVerify, onSaved
               {AGE_GROUPS.map((a) => <option key={a} value={a}>{a}</option>)}
             </select>
           </Field>
-          <Field label="Budget / fee (USD/month)" hint="Leave blank if not disclosed">
-            <input className="form-control" type="number" min="0" value={form.budget} onChange={upd('budget')} placeholder="e.g. 500" />
+          <Field label="Budget / fee" hint="Leave blank if not disclosed">
+            <div className="input-group">
+              <select className="form-select flex-grow-0" style={{ maxWidth: 170 }} value={form.currency} onChange={upd('currency')} aria-label="Budget currency">
+                {CURRENCIES.map(({ code, symbol }) => <option key={code} value={code}>{symbol} {code}</option>)}
+              </select>
+              <input className="form-control" type="number" min="0" value={form.budget} onChange={upd('budget')} placeholder="e.g. 500" />
+            </div>
           </Field>
           <Field label="Region" required>
             <select className="form-select" value={form.region} onChange={upd('region')} required>
               <option value="">— Select region —</option>
-              {REGIONS.map((r) => <option key={r} value={r}>{r}</option>)}
+              <CityOptions />
             </select>
           </Field>
           <div className="col-12">
@@ -308,11 +368,16 @@ export default function JobPostForm({ supabase, user, profile, onVerify, onSaved
           <Field label="Region" required>
             <select className="form-select" value={form.region} onChange={upd('region')} required>
               <option value="">— Select region —</option>
-              {REGIONS.map((r) => <option key={r} value={r}>{r}</option>)}
+              <CityOptions />
             </select>
           </Field>
-          <Field label={form.jobType === 'seeking_job' ? 'Expected salary (optional)' : 'Salary (USD/month)'} hint="Leave blank if not disclosed">
-            <input className="form-control" type="number" min="0" value={form.salary} onChange={upd('salary')} placeholder="e.g. 1200" />
+          <Field label={form.jobType === 'seeking_job' ? 'Expected salary (optional)' : 'Salary'} hint="Leave blank if not disclosed">
+            <div className="input-group">
+              <select className="form-select flex-grow-0" style={{ maxWidth: 170 }} value={form.currency} onChange={upd('currency')} aria-label="Salary currency">
+                {CURRENCIES.map(({ code, symbol }) => <option key={code} value={code}>{symbol} {code}</option>)}
+              </select>
+              <input className="form-control" type="number" min="0" value={form.salary} onChange={upd('salary')} placeholder="e.g. 1200" />
+            </div>
           </Field>
           {form.jobType === 'staff_needed' && <div className="col-12">
             <div className="form-check form-switch">
@@ -325,7 +390,13 @@ export default function JobPostForm({ supabase, user, profile, onVerify, onSaved
         {form.jobType === 'player_needed' && (
           <>
             <Field label="Country" hint="Country where the opportunity is based">
-              <input className="form-control" value={form.country} onChange={upd('country')} maxLength={80} />
+              <select className="form-select" value={COUNTRIES.includes(form.country) ? form.country : form.country ? 'Other' : ''} onChange={upd('country')}>
+                <option value="">— Select country —</option>
+                <CountryOptions includeOther />
+              </select>
+              {(form.country === 'Other' || (form.country && !COUNTRIES.includes(form.country))) && (
+                <input className="form-control mt-2" value={form.country === 'Other' ? '' : form.country} onChange={upd('country')} placeholder="Type country" maxLength={80} />
+              )}
             </Field>
             <Field label="Required nationality" hint="Optional nationality preference">
               <input className="form-control" value={form.nationality} onChange={upd('nationality')} maxLength={80} />
@@ -339,7 +410,13 @@ export default function JobPostForm({ supabase, user, profile, onVerify, onSaved
               <input className="form-control" value={form.nationality} onChange={upd('nationality')} maxLength={80} />
             </Field>
             <Field label="Country">
-              <input className="form-control" value={form.country} onChange={upd('country')} maxLength={80} />
+              <select className="form-select" value={COUNTRIES.includes(form.country) ? form.country : form.country ? 'Other' : ''} onChange={upd('country')}>
+                <option value="">— Select country —</option>
+                <CountryOptions includeOther />
+              </select>
+              {(form.country === 'Other' || (form.country && !COUNTRIES.includes(form.country))) && (
+                <input className="form-control mt-2" value={form.country === 'Other' ? '' : form.country} onChange={upd('country')} placeholder="Type country" maxLength={80} />
+              )}
             </Field>
           </>
         )}
@@ -440,11 +517,16 @@ export default function JobPostForm({ supabase, user, profile, onVerify, onSaved
 
         {/* ── Submit ───────────────────────────────────────────────────────── */}
         <div className="col-12 pt-2">
+          <div className="form-check form-switch mb-3">
+            <input className="form-check-input" type="checkbox" id="job-skip-feed-post" checked={form.skipFeedPost} onChange={upd('skipFeedPost')} />
+            <label className="form-check-label" htmlFor="job-skip-feed-post">Do not share this job to the community feed</label>
+          </div>
           <button className="btn btn-primary px-5" type="submit" disabled={saving || !supabase}>
             {saving
               ? <><span className="spinner-border spinner-border-sm me-2" />Posting job…</>
-              : <><i className="bi bi-send me-2" />Post job</>}
+              : <><i className={`bi ${initialJob ? 'bi-save' : 'bi-send'} me-2`} />{initialJob ? 'Save changes' : 'Post job'}</>}
           </button>
+          {initialJob && <button className="btn btn-outline-secondary ms-2" type="button" onClick={onCancel}>Cancel</button>}
           {!supabase && (
             <div className="alert alert-warning mt-3 mb-0">
               Supabase is not configured. Job posting is unavailable.

@@ -6,7 +6,7 @@
  */
 
 import { useEffect, useRef, useState } from 'react'
-import { FOOTBALL_POSITIONS, AGE_GROUPS, REGIONS } from './lib/features'
+import { FOOTBALL_POSITIONS, AGE_GROUPS, CITY_GROUPS } from './lib/features'
 import { getStorageUrl } from './lib/supabase'
 import VerifiedBadge from './VerifiedBadge.jsx'
 
@@ -42,7 +42,15 @@ function FilterSelect({ id, label, value, onChange, options, placeholder }) {
       <label className="form-label small fw-semibold mb-1" htmlFor={id}>{label}</label>
       <select id={id} className="form-select form-select-sm" value={value} onChange={(e) => onChange(e.target.value)}>
         <option value="">{placeholder ?? 'Any'}</option>
-        {options.map((o) => (
+        {options.map((o) => Array.isArray(o.options) ? (
+          <optgroup key={o.name} label={o.name}>
+            {o.options.map((option) => (
+              <option key={typeof option === 'string' ? option : option.value} value={typeof option === 'string' ? option : option.value}>
+                {typeof option === 'string' ? option : option.label}
+              </option>
+            ))}
+          </optgroup>
+        ) : (
           <option key={typeof o === 'string' ? o : o.value} value={typeof o === 'string' ? o : o.value}>
             {typeof o === 'string' ? o : o.label}
           </option>
@@ -144,6 +152,9 @@ export default function PlayerSearch({ supabase, onPlayerClick }) {
       if (filters.region)       q = q.ilike('region', `%${filters.region}%`)
       if (filters.availability) q = q.eq('availability', filters.availability)
       if (filters.q)            q = q.or(`display_name.ilike.%${filters.q}%,current_club.ilike.%${filters.q}%`)
+      // Stats filters (JSONB column)
+      if (filters.minApps  && !isNaN(Number(filters.minApps)))  q = q.gte('stats->>total_appearances', Number(filters.minApps))
+      if (filters.minGoals && !isNaN(Number(filters.minGoals))) q = q.gte('stats->>total_goals',       Number(filters.minGoals))
 
       // Sort
       if (sort === 'newest')           q = q.order('created_at', { ascending: false })
@@ -168,11 +179,19 @@ export default function PlayerSearch({ supabase, onPlayerClick }) {
       if (filters.verifiedOnly && players.length > 0) {
         const profileIds = [...new Set(players.map(p => p.profile_id).filter(Boolean))]
         if (profileIds.length > 0) {
-          const { data: profRows } = await supabase
-            .from('profiles')
-            .select('id, verification_status')
-            .in('id', profileIds)
-          const verifiedIds = new Set((profRows ?? []).filter(p => p.verification_status === 'verified').map(p => p.id))
+          // Chunk into groups of 100 to stay within Supabase URL limits
+          const CHUNK = 100
+          const chunks = []
+          for (let i = 0; i < profileIds.length; i += CHUNK) chunks.push(profileIds.slice(i, i + CHUNK))
+          const profRows = []
+          for (const chunk of chunks) {
+            const { data: rows } = await supabase
+              .from('profiles')
+              .select('id, verification_status')
+              .in('id', chunk)
+            if (rows) profRows.push(...rows)
+          }
+          const verifiedIds = new Set(profRows.filter(p => p.verification_status === 'verified').map(p => p.id))
           players = players.filter(p => verifiedIds.has(p.profile_id))
         }
       }
@@ -236,7 +255,7 @@ export default function PlayerSearch({ supabase, onPlayerClick }) {
       </div>
       <div className="col-6 col-md-3 col-lg-2">
         <FilterSelect id="f-region" label="Region" value={filters.region} onChange={upd('region')}
-          options={REGIONS} placeholder="All regions" />
+          options={CITY_GROUPS} placeholder="All regions" />
       </div>
       <div className="col-6 col-md-3 col-lg-2">
         <FilterSelect id="f-avail" label="Availability" value={filters.availability} onChange={upd('availability')}

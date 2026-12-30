@@ -32,7 +32,11 @@ UPDATE public.profiles SET status = 'active' WHERE status IS NULL OR status = ''
 
 -- ─── 4. GRANT table-level SELECT to authenticated (critical — without this RLS is irrelevant) ──
 GRANT SELECT ON public.profiles TO authenticated;
-GRANT SELECT ON public.profiles TO anon;
+REVOKE ALL ON public.profiles FROM PUBLIC, anon;
+GRANT SELECT (
+  id, full_name, role, verification_status, status, avatar_path, agent_type,
+  leagues, sub_roles, country, city
+) ON public.profiles TO anon;
 
 -- ─── 5. Recreate profiles RLS policies WITHOUT recursive function calls ───────
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
@@ -53,14 +57,21 @@ CREATE POLICY "profiles admin read" ON public.profiles
   );
 
 -- ─── 6. Fix the current_user_is_admin() function to use JWT (not profiles table) ──
--- The old version queries profiles, causing recursive RLS. The new version uses JWT.
+-- Use the database role, not user-editable JWT user_metadata, as the authority.
 CREATE OR REPLACE FUNCTION public.current_user_is_admin()
 RETURNS BOOLEAN
 LANGUAGE SQL STABLE SECURITY DEFINER SET search_path = ''
 AS $$
-  SELECT (auth.jwt()->'app_metadata'->>'role') IN ('super_admin','admin')
-     OR  (auth.jwt()->'user_metadata'->>'role') IN ('super_admin','admin');
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.profiles
+    WHERE id = (SELECT auth.uid())
+      AND role IN ('super_admin', 'admin')
+      AND status = 'active'
+  );
 $$;
+REVOKE ALL ON FUNCTION public.current_user_is_admin() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.current_user_is_admin() TO authenticated;
 
 -- ─── 7. Fix storage — public-media bucket must be public ─────────────────────
 INSERT INTO storage.buckets (id, name, public)

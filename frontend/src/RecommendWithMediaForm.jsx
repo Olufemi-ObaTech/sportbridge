@@ -41,7 +41,7 @@ export default function RecommendWithMediaForm({ supabase, user, role: _role, on
   const reset = () => {
     setDone(''); setSelectedId(''); setSelectedName('')
     setTargetName(''); setNote(''); setFile(null)
-    setSearch(''); setPlayers(''); setError('')
+    setSearch(''); setPlayers([]); setError('')
     setMediaType('none')
   }
 
@@ -89,8 +89,9 @@ export default function RecommendWithMediaForm({ supabase, user, role: _role, on
     // 4. Insert recommendation record
     const { error: recErr } = await supabase.from('agent_recommendations').insert(recPayload)
     if (recErr) {
-      // If the table insert fails (e.g. RLS), still continue — just notify
-      console.warn('Recommendation table insert failed:', recErr.message)
+      setError(`Could not save the recommendation: ${recErr.message}`)
+      setBusy(false)
+      return
     }
 
     // 5. Post to community feed with media if provided
@@ -99,8 +100,9 @@ export default function RecommendWithMediaForm({ supabase, user, role: _role, on
       note.trim() || '',
     ].filter(Boolean).join('\n')
 
+    let feedError = null
     if (mediaUrl) {
-      await supabase.from('feed_posts').insert({
+      const { error: postError } = await supabase.from('feed_posts').insert({
         author_id:  user.id,
         sport:      'football',
         content:    feedContent,
@@ -108,29 +110,35 @@ export default function RecommendWithMediaForm({ supabase, user, role: _role, on
         visibility: 'public',
         status:     'published',
       })
+      feedError = postError
     }
 
     // 6. Send inbox message to agent if they're on the platform
+    let inboxSent = false
+    let inboxError = null
     if (agentData?.user_id) {
       try {
         // Find or create conversation
-        let { data: conv } = await supabase.from('conversations')
+        let { data: conv, error: conversationError } = await supabase.from('conversations')
           .select('id')
           .or(`and(initiator_id.eq.${user.id},recipient_id.eq.${agentData.user_id}),and(initiator_id.eq.${agentData.user_id},recipient_id.eq.${user.id})`)
           .maybeSingle()
+        if (conversationError) throw conversationError
 
         if (!conv) {
-          const { data: newConv } = await supabase.from('conversations').insert({
+          const { data: newConv, error: createError } = await supabase.from('conversations').insert({
             initiator_id:    user.id,
             recipient_id:    agentData.user_id,
             subject:         `Player recommendation: ${selectedName}`,
             last_message_at: new Date().toISOString(),
           }).select('id').single()
+          if (createError) throw createError
           conv = newConv
         } else {
-          await supabase.from('conversations')
+          const { error: updateError } = await supabase.from('conversations')
             .update({ last_message_at: new Date().toISOString() })
             .eq('id', conv.id)
+          if (updateError) throw updateError
         }
 
         if (conv?.id) {
@@ -143,28 +151,33 @@ export default function RecommendWithMediaForm({ supabase, user, role: _role, on
             mediaUrl ? `Media attached: ${mediaUrl}` : '',
           ].filter(Boolean).join('\n')
 
-          await supabase.from('messages').insert({
+          const { error: messageError } = await supabase.from('messages').insert({
             conversation_id: conv.id,
             sender_id:       user.id,
             content:         msgContent,
           })
+          if (messageError) throw messageError
+          inboxSent = true
         }
 
         // Send notification
-        await supabase.from('notifications').insert({
+        const { error: notificationError } = await supabase.from('notifications').insert({
           user_id:           agentData.user_id,
           notification_type: 'new_message',
           data: { message: `New player recommendation: ${selectedName}. Check your inbox.` },
         })
-      } catch { /* non-critical — recommendation still saved */ }
+        if (notificationError) throw notificationError
+      } catch (error) {
+        inboxError = error
+      }
     }
 
     setBusy(false)
-    setDone(
-      agentData
-        ? `${selectedName} recommended to ${agentData.agency_name} successfully!${mediaUrl ? ' Media attached.' : ''} An inbox message was sent.`
-        : `${selectedName} recommended to "${targetName.trim()}" successfully!${mediaUrl ? ' Media attached.' : ''}`
-    )
+    const outcomeNotes = [
+      mediaUrl && feedError ? `The feed post failed: ${feedError.message}` : '',
+      inboxError ? `The inbox notification failed: ${inboxError.message}` : '',
+    ].filter(Boolean)
+    setDone(`${selectedName} recommended to ${agentData?.agency_name ?? `"${targetName.trim()}"`} successfully!${mediaUrl && !feedError ? ' Media attached.' : ''}${inboxSent ? ' An inbox message was sent.' : ''}${outcomeNotes.length ? ` ${outcomeNotes.join(' ')}` : ''}`)
     onSaved?.()
   }
 

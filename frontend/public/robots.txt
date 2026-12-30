@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+
+# Private — do not index
+Disallow: /dashboard
+Disallow: /inbox
+Disallow: /admin
+
+Sitemap: https://www.sportbridge.online/sitemap.xml

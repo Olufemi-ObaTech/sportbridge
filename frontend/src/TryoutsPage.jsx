@@ -5,8 +5,10 @@
  */
 
 import { useEffect, useRef, useState } from 'react'
-import { FOOTBALL_POSITIONS, AGE_GROUPS, REGIONS } from './lib/features'
+import { FOOTBALL_POSITIONS, AGE_GROUPS, formatMoney } from './lib/features'
+import { CityOptions } from './LocationOptions.jsx'
 import VerifiedBadge from './VerifiedBadge.jsx'
+import TryoutForm from './TryoutForm.jsx'
 
 function SkeletonCard() {
   return (
@@ -24,10 +26,36 @@ export default function TryoutsPage({ supabase, user, onSignup }) {
   const [tryouts,    setTryouts]   = useState([])
   const [loading,    setLoading]   = useState(true)
   const [loadError,  setLoadError] = useState('')
+  const [actionError, setActionError] = useState('')
+  const [applying, setApplying] = useState(null)
+  const [applied, setApplied] = useState(new Set())
+  const [isAdmin, setIsAdmin] = useState(false)
+  const [editingTryout, setEditingTryout] = useState(null)
+  const [refreshKey, setRefreshKey] = useState(0)
   const [total,      setTotal]     = useState(null)
   const [filters,    setFilters]   = useState(BLANK)
   const [drawerOpen, setDrawerOpen]= useState(false)
   const drawerRef = useRef(null)
+
+  useEffect(() => {
+    let alive = true
+    if (!supabase || !user) { setIsAdmin(false); return () => { alive = false } }
+    supabase.from('profiles').select('role').eq('id', user.id).maybeSingle()
+      .then(({ data, error: profileError }) => {
+        if (!alive) return
+        if (profileError) console.warn('Could not verify tryout-board admin role:', profileError.message)
+        setIsAdmin(data?.role === 'super_admin' || data?.role === 'admin')
+      })
+    return () => { alive = false }
+  }, [supabase, user])
+
+  const closeTryout = async (tryout) => {
+    if (!supabase || !window.confirm('Delete this tryout listing? It will be removed from the public board.')) return
+    const { error: closeError } = await supabase.from('opportunities').update({ status: 'closed' }).eq('id', tryout.id)
+    if (closeError) { setActionError(`Could not delete the tryout: ${closeError.message}`); return }
+    setTryouts((current) => current.filter((item) => item.id !== tryout.id))
+    setTotal((current) => current == null ? current : Math.max(0, current - 1))
+  }
 
   useEffect(() => {
     const click = (e) => { if (drawerOpen && drawerRef.current && !drawerRef.current.contains(e.target)) setDrawerOpen(false) }
@@ -50,7 +78,7 @@ export default function TryoutsPage({ supabase, user, onSignup }) {
     const run = async () => {
       let q = supabase
         .from('opportunities')
-        .select('id, title, position, age_group, region, venue, tryout_date, gender, description, fee_amount, fee_breakdown, status, is_fee_flagged, created_at, posted_by', { count: 'exact' })
+        .select('id, title, position, age_group, region, venue, tryout_date, gender, description, fee_amount, fee_currency, fee_breakdown, flyer_pictures, venue_pictures, status, is_fee_flagged, created_at, posted_by', { count: 'exact' })
         .eq('status', 'open')
         .eq('is_fee_flagged', false)
 
@@ -76,11 +104,73 @@ export default function TryoutsPage({ supabase, user, onSignup }) {
     }
     run()
     return () => { alive = false }
-  }, [filters, supabase])
+  }, [filters, supabase, refreshKey])
 
   const upd   = (f) => (v) => setFilters((d) => ({ ...d, [f]: v }))
   const reset = () => setFilters(BLANK)
   const activeCount = Object.entries(filters).filter(([k, v]) => k !== 'freeOnly' ? Boolean(v) : v).length
+
+  const handleApply = async (tryout) => {
+    if (!user) { onSignup?.('player'); return }
+    if (tryout.posted_by === user.id || applied.has(tryout.id) || !supabase) return
+    setActionError('')
+    setApplying(tryout.id)
+    let messageSent = false
+    try {
+      let { data: conversation, error: conversationError } = await supabase.from('conversations')
+        .select('id')
+        .eq('initiator_id', user.id)
+        .eq('recipient_id', tryout.posted_by)
+        .maybeSingle()
+      if (!conversation && !conversationError) {
+        const reverse = await supabase.from('conversations')
+          .select('id')
+          .eq('initiator_id', tryout.posted_by)
+          .eq('recipient_id', user.id)
+          .maybeSingle()
+        conversation = reverse.data
+        conversationError = reverse.error
+      }
+      if (conversationError) throw conversationError
+      if (!conversation) {
+        const created = await supabase.from('conversations').insert({
+          initiator_id: user.id,
+          recipient_id: tryout.posted_by,
+          subject: 'Tryout application: ' + (tryout.title || 'Tryout'),
+          last_message_at: new Date().toISOString(),
+        }).select('id').single()
+        if (created.error) throw created.error
+        conversation = created.data
+      }
+      const { error: messageError } = await supabase.from('messages').insert({
+        conversation_id: conversation.id,
+        sender_id: user.id,
+        content: 'Hello, I am interested in applying for your tryout: ' + (tryout.title || 'Tryout') + '.\n\nPosition: ' + (tryout.position || 'Open') + '\nRegion: ' + (tryout.region || '') + '\n\nPlease view my SportBridge profile.',
+      })
+      if (messageError) throw messageError
+      messageSent = true
+      const { error: updateError } = await supabase.from('conversations')
+        .update({ last_message_at: new Date().toISOString() })
+        .eq('id', conversation.id)
+      if (updateError) throw updateError
+      const { error: notificationError } = await supabase.from('notifications').insert({
+        user_id: tryout.posted_by,
+        notification_type: 'tryout_application',
+        data: { message: 'New application for: ' + (tryout.title || 'your tryout'), opportunity_id: tryout.id },
+      })
+      if (notificationError) throw notificationError
+      setApplied((previous) => new Set([...previous, tryout.id]))
+    } catch (error) {
+      if (messageSent) {
+        setApplied((previous) => new Set([...previous, tryout.id]))
+        setActionError('Your interest message was sent, but we could not complete its notification: ' + error.message)
+      } else {
+        setActionError('Could not send your application: ' + error.message)
+      }
+    } finally {
+      setApplying(null)
+    }
+  }
 
   const filterPanel = (
     <div className="row g-2">
@@ -105,7 +195,7 @@ export default function TryoutsPage({ supabase, user, onSignup }) {
       <div className="col-6 col-md-2">
         <select className="form-select form-select-sm" value={filters.region} onChange={(e) => upd('region')(e.target.value)}>
           <option value="">All regions</option>
-          {REGIONS.map((r) => <option key={r} value={r}>{r}</option>)}
+          <CityOptions />
         </select>
       </div>
       <div className="col-6 col-md-2">
@@ -193,6 +283,7 @@ export default function TryoutsPage({ supabase, user, onSignup }) {
       </div>
 
       {!supabase && <div className="alert alert-warning">Database not configured — tryouts unavailable.</div>}
+      {actionError && <div className="alert alert-danger" role="alert">{actionError}</div>}
 
       {loading ? (
         <div className="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3">
@@ -213,6 +304,7 @@ export default function TryoutsPage({ supabase, user, onSignup }) {
             const isFree     = (t.fee_amount ?? 0) === 0
             const daysAway   = t.tryout_date ? Math.ceil((new Date(t.tryout_date) - new Date()) / 86400000) : null
             const verified   = false // badge removed — no ambiguous FK
+            const canManage  = Boolean(user && (isAdmin || t.posted_by === user.id))
 
             return (
               <div className="col" key={t.id}>
@@ -235,7 +327,7 @@ export default function TryoutsPage({ supabase, user, onSignup }) {
                     {t.age_group && <span className="badge text-bg-secondary" style={{ fontSize: 10 }}>{t.age_group}</span>}
                     {t.gender && t.gender !== 'mixed' && <span className="badge text-bg-light text-dark" style={{ fontSize: 10, textTransform: 'capitalize' }}>{t.gender}</span>}
                     <span className={`badge ${isFree ? 'text-bg-success' : 'text-bg-warning text-dark'}`} style={{ fontSize: 10 }}>
-                      {isFree ? 'Free' : `₦${(t.fee_amount).toLocaleString()} fee`}
+                      {isFree ? 'Free' : `${formatMoney(t.fee_amount, t.fee_currency || 'NGN')} fee`}
                     </span>
                   </div>
 
@@ -248,7 +340,7 @@ export default function TryoutsPage({ supabase, user, onSignup }) {
                     <i className={`bi ${isFree ? 'bi-check-circle' : 'bi-exclamation-triangle'} me-1`} aria-hidden="true" />
                     {isFree
                       ? 'No tryout fee is listed. Confirm the terms directly before attending.'
-                      : `Paid tryout — ₦${t.fee_amount.toLocaleString()}. SportBridge does not collect or guarantee this fee. Never pay to be selected.${t.fee_breakdown ? ` Fee details: ${t.fee_breakdown}` : ''}`}
+                      : `Paid tryout — ${formatMoney(t.fee_amount, t.fee_currency || 'NGN')}. SportBridge does not collect or guarantee this fee. Never pay to be selected.${t.fee_breakdown ? ` Fee details: ${t.fee_breakdown}` : ''}`}
                   </div>
 
                   <p className="small text-muted mb-3" style={{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
@@ -256,6 +348,16 @@ export default function TryoutsPage({ supabase, user, onSignup }) {
                   </p>
 
                   {/* Organiser */}
+                  {canManage && (
+                    <div className="d-flex gap-2 mt-2">
+                      <button className="btn btn-outline-primary btn-sm flex-fill" type="button" onClick={() => setEditingTryout(t)}>
+                        <i className="bi bi-pencil me-1" />Edit
+                      </button>
+                      <button className="btn btn-outline-danger btn-sm flex-fill" type="button" onClick={() => closeTryout(t)}>
+                        <i className="bi bi-trash me-1" />Delete
+                      </button>
+                    </div>
+                  )}
                   <div className="d-flex align-items-center gap-2 mt-auto pt-2 border-top">
                     <i className="bi bi-person-circle text-muted" aria-hidden="true" />
                     <span className="small text-muted">
@@ -270,15 +372,42 @@ export default function TryoutsPage({ supabase, user, onSignup }) {
                     )}
                   </div>
 
-                  <button
-                    className="btn btn-primary btn-sm w-100 mt-3 d-flex align-items-center justify-content-center gap-2"
-                    type="button"
-                    onClick={() => user ? null : onSignup?.('player')}
-                  >
-                    <i className="bi bi-send-check-fill" aria-hidden="true" />
-                    {user ? 'Express interest' : 'Sign in to apply'}
-                  </button>
+                  {user?.id !== t.posted_by && (
+                    <button
+                      className={`btn btn-${applied.has(t.id) ? 'success' : 'primary'} btn-sm w-100 mt-3 d-flex align-items-center justify-content-center gap-2`}
+                      type="button"
+                      disabled={applying === t.id || applied.has(t.id)}
+                      onClick={() => handleApply(t)}
+                    >
+                      {applying === t.id
+                        ? <><span className="spinner-border spinner-border-sm" />Sending…</>
+                        : <><i className={`bi ${applied.has(t.id) ? 'bi-check-circle-fill' : 'bi-send-check-fill'}`} aria-hidden="true" />{applied.has(t.id) ? 'Application sent' : user ? 'Express interest' : 'Sign in to apply'}</>}
+                    </button>
+                  )}
                 </article>
+                {editingTryout?.id === t.id && (
+                  <div className="modal d-block" role="dialog" aria-modal="true" aria-label="Edit tryout listing" style={{ background: 'rgba(0,0,0,.55)', zIndex: 1080 }}>
+                    <div className="modal-dialog modal-lg modal-dialog-scrollable">
+                      <div className="modal-content">
+                        <div className="modal-header">
+                          <h2 className="modal-title h5">Edit tryout listing</h2>
+                          <button type="button" className="btn-close" aria-label="Close" onClick={() => setEditingTryout(null)} />
+                        </div>
+                        <div className="modal-body">
+                          <TryoutForm
+                            key={editingTryout.id}
+                            supabase={supabase}
+                            user={user}
+                            profile={{ role: 'academy', verification_status: 'verified' }}
+                            initialTryout={editingTryout}
+                            onCancel={() => setEditingTryout(null)}
+                            onSaved={() => setRefreshKey((key) => key + 1)}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             )
           })}

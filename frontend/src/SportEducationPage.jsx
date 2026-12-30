@@ -301,7 +301,6 @@ function buildCourseAssessment(lessons, userId) {
     ? userId.replace(/-/g, '').slice(0, 8)
     : String(Math.floor(Date.now() / 86400000))  // changes daily for guests
   const seed = parseInt(rawSeed, 16) || Math.floor(Math.random() * 0xFFFFFFFF)
-  const rng = seededRng(seed)
 
   // Varied question templates — 10 different styles
   const promptTemplates = [
@@ -366,7 +365,6 @@ function buildCourseAssessment(lessons, userId) {
 
   const lessonQuizzes = Object.fromEntries(lessons.map(lesson => {
     // Each lesson quiz also gets a unique shuffle per user
-    const quizRng = seededRng(seed + lesson.n * 1000)
     return [
       String(lesson.n),
       Array.from({ length: 5 }, (_, index) =>
@@ -1542,7 +1540,8 @@ export default function SportEducationPage({ supabase, user, userRole, onSignup,
           : `Assessment banks not saved: ${assessmentSaveError.message}`
       }
     } catch (err) {
-      assessmentWarning = 'Assessment banks not saved — run supabase/sport-education-schema.sql to enable them.'
+      console.error('Could not save curriculum assessment banks.', err)
+      assessmentWarning = `Assessment banks not saved — run supabase/sport-education-schema.sql to enable them. ${err.message || ''}`.trim()
     }
 
     setCurriculumSaving(false)

@@ -523,31 +523,6 @@
     ],
     "2.4 Deferred basketball enablement: when the user says basketball is live again, add `BasketballDemoSeeder` back to `DatabaseSeeder` (and keep `DemoCredentialsSeeder`'s basketball accounts), re-run `db:fresh-all --seed`, and verify basketball rows and logins the same way. Not part of this pass. _Requirements: 1.2_": [
       {
-        "executionId": "d7f78a79-843c-4380-86aa-839960f79dbb",
-        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
-        "timestamp": 1797925923776
-      },
-      {
-        "executionId": "f381cc70-709e-4797-a3ca-022f9cd10cf5",
-        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
-        "timestamp": 1797935893489
-      },
-      {
-        "executionId": "1173abaf-ed14-40bc-a64a-df7fe48c68f5",
-        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
-        "timestamp": 1797954492286
-      },
-      {
-        "executionId": "a0d4c224-dfb3-4c8c-85d7-b70699278afc",
-        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
-        "timestamp": 1797963230548
-      },
-      {
-        "executionId": "afd4dfcf-e5e8-424c-8839-5d3c3b6b888e",
-        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
-        "timestamp": 1797963294892
-      },
-      {
         "executionId": "9d81e3ce-c415-4d5b-909a-6ab0916f304a",
         "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
         "timestamp": 1798049554151
@@ -571,6 +546,31 @@
         "executionId": "c1062194-bf73-45cd-a2ce-ef6bbe6b6143",
         "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
         "timestamp": 1798139249738
+      },
+      {
+        "executionId": "78e7d032-4620-47dc-b437-cc942deb6c4c",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1798286540520
+      },
+      {
+        "executionId": "d6323433-d589-4833-bb8b-b07ed8f10f20",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1798304295994
+      },
+      {
+        "executionId": "17d20c6b-e34b-4dea-96b4-61316f5c64eb",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1798305269213
+      },
+      {
+        "executionId": "2117000c-e804-413f-8d92-15a4d2089ce1",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1798306173230
+      },
+      {
+        "executionId": "1244157c-b2d7-4c4d-a1d9-6c09aaf029ac",
+        "chatSessionId": "sess_88ba826c-db10-4939-b999-6fde2700a8f5",
+        "timestamp": 1798307874961
       }
     ]
   }
