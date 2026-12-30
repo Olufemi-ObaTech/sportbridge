@@ -2,7 +2,6 @@
  * aiScout.js — Browser-side International AI Scout
  * Smart rule-based player analysis using position profiles + player data.
  * Works 100% offline — no API key, no server needed.
- * When VITE_GEMINI_API_KEY is set, upgrades to real Gemini AI analysis.
  */
 
 const ATTRIBUTES = [
@@ -138,51 +137,8 @@ export function runSmartAnalysis({ playerName='Player', position='Central Mid', 
 }
 
 /**
- * Main entry: runs Smart Analysis locally, upgrades to Gemini if API key set.
- * Always works — never calls the Vercel function (avoids the HTML-404 error locally).
+ * Main entry: runs Smart Analysis locally without external API calls.
  */
 export async function analysePlayerVideo({ videoUrl, playerId, playerName, position, age, nationality, stats }) {
-  // Always run smart analysis first (instant, no network)
-  const smartReport = runSmartAnalysis({ videoUrl, playerId, playerName, position, age, nationality, stats })
-
-  // Try Gemini API if key is available in env (optional upgrade)
-  const geminiKey = import.meta.env.VITE_GEMINI_API_KEY
-  if (geminiKey && (videoUrl?.includes('youtube') || videoUrl?.includes('youtu.be'))) {
-    try {
-      const prompt = `You are an expert international football scout. Analyse this YouTube highlight video and return a JSON scouting report.
-Player: ${playerName} | Position: ${position} | Age: ${age} | Nationality: ${nationality}
-Video: ${videoUrl}
-Return ONLY valid JSON (no markdown): {"summary":"...","overall_score":<40-99>,"grade":"Professional","attributes":{"pace":<40-99>,...all 16 attrs...},"strengths":["s1","s2","s3"],"weaknesses":["w1","w2"],"potential":<40-99>,"improvements":[{"area":"...","drill":"...","timeline":"..."}]}`
-
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiKey}`, {
-        method:'POST',
-        headers:{'Content-Type':'application/json'},
-        body: JSON.stringify({
-          contents:[{parts:[{text:prompt}]}],
-          generationConfig:{temperature:0.25,maxOutputTokens:2048},
-        }),
-        signal: AbortSignal.timeout(25000),
-      })
-      if (res.ok) {
-        const d = await res.json()
-        const text = d.candidates?.[0]?.content?.parts?.[0]?.text || ''
-        const m = text.match(/\{[\s\S]*\}/)
-        if (m) {
-          const gem = JSON.parse(m[0])
-          return {
-            ...smartReport, ...gem,
-            player_name:playerName, position, age, nationality,
-            player_id:playerId, video_url:videoUrl,
-            scouted_by:'SportBridge International AI Scout (Gemini)',
-            analysis_method:'Google Gemini AI Vision Analysis',
-            generated_at: new Date().toISOString(),
-          }
-        }
-      }
-    } catch(e) {
-      console.warn('[AI Scout] Gemini failed, using Smart Analysis:', e.message)
-    }
-  }
-
-  return smartReport
+  return runSmartAnalysis({ videoUrl, playerId, playerName, position, age, nationality, stats })
 }

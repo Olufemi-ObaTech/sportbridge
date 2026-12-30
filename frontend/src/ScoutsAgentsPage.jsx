@@ -93,7 +93,7 @@ export default function ScoutsAgentsPage({ onSignup, onBack }) {
       icon: 'bi-robot',
       colour: '#2F7DF0',
       title: 'International AI Scout',
-      body: 'On any player\'s video tab, click "International AI Scout" to generate an instant AI-powered scouting report. The report scores 16 football attributes, identifies strengths and development areas, and delivers a personalised improvement plan — all inside the browser, no API key needed. Optionally upgrades to Google Gemini AI for deeper YouTube video analysis.',
+      body: 'On any player\'s video tab, click "International AI Scout" to generate an instant scouting report based on the player profile and available statistics. It scores 16 football attributes and provides strengths, development areas and a personalised improvement plan. The report is generated inside the browser and does not visually analyse video footage.',
     },
     {
       icon: 'bi-mortarboard-fill',

@@ -155,18 +155,6 @@ function VideosTab({ player, videos, aiLoading, aiVideoUrl, aiError, runAiScout 
 
   return (
     <div>
-      {allVideos.some((video) => isYouTubeUrl(video.external_url)) && (
-        <div className="alert d-flex gap-2 align-items-start mb-4"
-          style={{ background: 'rgba(255,0,0,.06)', border: '1.5px solid rgba(255,0,0,.2)', borderRadius: 12 }}>
-          <i className="bi bi-youtube text-danger flex-shrink-0 mt-1" style={{ fontSize: 18 }} />
-          <div className="small">
-            <strong>YouTube videos load below.</strong> The <strong>🤖 International AI Scout</strong> button on a YouTube video
-            triggers an instant AI scouting report. If you have set a <strong>VITE_GEMINI_API_KEY</strong> environment variable,
-            it upgrades to full Google Gemini AI visual analysis of the video.
-          </div>
-        </div>
-      )}
-
       {['highlight', 'full_match', 'training'].map((videoType) => {
         const typeLabel = { highlight: 'Highlights / YouTube', full_match: 'Full Match (uncut)', training: 'Training Clip' }[videoType]
         const typedVideos = allVideos.filter((video) => video.video_kind === videoType || (videoType === 'highlight' && video.asset_type === 'youtube'))
@@ -217,18 +205,12 @@ function VideosTab({ player, videos, aiLoading, aiVideoUrl, aiError, runAiScout 
                       style={{ background: 'linear-gradient(135deg,#071a3d,#2F7DF0)', color: '#fff', fontSize: 12, padding: '5px 16px' }}
                       onClick={() => runAiScout(videoSrc)}
                       disabled={aiLoading}
-                      title={isYoutube ? 'Analyse YouTube video with International AI Scout (Gemini AI if key set)' : 'Analyse with International AI Scout'}
+                      title="Analyse with International AI Scout"
                     >
                       {aiLoading && aiVideoUrl === videoSrc
                         ? <><span className="spinner-border spinner-border-sm" style={{ width: 11, height: 11 }} />Analysing…</>
                         : <><i className="bi bi-robot" />International AI Scout{isYoutube ? ' (YouTube)' : ''}</>}
                     </button>
-                    {isYoutube && !aiLoading && (
-                      <span className="small text-muted d-flex align-items-center gap-1" style={{ fontSize: 11 }}>
-                        <i className="bi bi-info-circle" />
-                        {import.meta.env.VITE_GEMINI_API_KEY ? '✨ Gemini AI active' : 'Smart Analysis mode'}
-                      </span>
-                    )}
                     {aiError && aiVideoUrl === videoSrc && <span className="text-danger small align-self-center">{aiError}</span>}
                   </div>
                 </div>
@@ -319,7 +301,11 @@ export default function PlayerProfile({ playerId, supabase, user, onBack, onSign
   const [unlocked,       setUnlocked]       = useState(false)
   const [unlocking,      setUnlocking]      = useState(false)
   const [viewerVerified, setViewerVerified] = useState(false)
+  const [viewerRole,     setViewerRole]     = useState(null)
   const [unlockError,    setUnlockError]    = useState('')
+  const [watchlisted,    setWatchlisted]    = useState(false)
+  const [watchlistBusy,  setWatchlistBusy]  = useState(false)
+  const [watchlistError, setWatchlistError] = useState('')
   const [aiReport,       setAiReport]       = useState(null)
   const [aiLoading,      setAiLoading]      = useState(false)
   const [aiError,        setAiError]        = useState('')
@@ -357,13 +343,16 @@ export default function PlayerProfile({ playerId, supabase, user, onBack, onSign
       setPlayer(p); setProfile(pb ?? null); setHistory(ph ?? []); setMedia(m ?? [])
 
       if (user) {
-        const [{ data: uc }, { data: vp }] = await Promise.all([
+        const [{ data: uc }, { data: vp }, { data: wl }] = await Promise.all([
           supabase.from('contact_unlocks').select('id').eq('unlocker_id', user.id).eq('player_id', p.id).maybeSingle(),
-          supabase.from('profiles').select('verification_status').eq('id', user.id).maybeSingle(),
+          supabase.from('profiles').select('role,verification_status').eq('id', user.id).maybeSingle(),
+          supabase.from('watchlists').select('id').eq('owner_id', user.id).eq('player_id', p.id).maybeSingle(),
         ])
         if (alive) {
           setUnlocked(Boolean(uc))
+          setViewerRole(vp?.role ?? null)
           setViewerVerified(vp?.verification_status === 'verified')
+          setWatchlisted(Boolean(wl))
         }
       }
       // Only increment view count when someone else views the profile
@@ -393,6 +382,39 @@ export default function PlayerProfile({ playerId, supabase, user, onBack, onSign
     finally { setUnlocking(false) }
   }
 
+  const toggleWatchlist = async () => {
+    if (!user || !supabase || !player || watchlistBusy) return
+    setWatchlistBusy(true)
+    setWatchlistError('')
+    try {
+      const result = watchlisted
+        ? await supabase.from('watchlists').delete().eq('owner_id', user.id).eq('player_id', player.id)
+        : await supabase.from('watchlists').upsert(
+          { owner_id: user.id, player_id: player.id },
+          { onConflict: 'owner_id,player_id', ignoreDuplicates: true },
+        )
+      if (result.error) {
+        setWatchlistError(`Watchlist update failed: ${result.error.message}`)
+        return
+      }
+      setWatchlisted(!watchlisted)
+      if (!watchlisted && player.profile_id && player.profile_id !== user.id) {
+        const { error: notificationError } = await supabase.from('notifications').insert({
+          user_id: player.profile_id,
+          notification_type: 'player_watchlisted',
+          data: { message: 'A member added your profile to their watchlist.', player_id: player.id },
+        })
+        if (notificationError) {
+          setWatchlistError(`Player was added to your watchlist, but the notification could not be sent: ${notificationError.message}`)
+        }
+      }
+    } catch (error) {
+      setWatchlistError(`Watchlist update failed: ${error instanceof Error ? error.message : String(error)}`)
+    } finally {
+      setWatchlistBusy(false)
+    }
+  }
+
   if (loading) return (
     <div className="container py-5">
       <button className="btn btn-link ps-0 mb-4" onClick={onBack} type="button">
@@ -415,8 +437,7 @@ export default function PlayerProfile({ playerId, supabase, user, onBack, onSign
     setAiError('')
     setAiVideoUrl(videoUrl)
     try {
-      // analysePlayerVideo runs Smart Analysis in the browser — no server needed.
-      // Automatically upgrades to Gemini if VITE_GEMINI_API_KEY is set in .env.
+      // analysePlayerVideo runs Smart Analysis in the browser without external API calls.
       const report = await analysePlayerVideo({
         videoUrl,
         playerId:    player?.id,
@@ -441,6 +462,10 @@ export default function PlayerProfile({ playerId, supabase, user, onBack, onSign
   const vsStatus  = profile?.verification_status ?? 'unverified'
   const fullName  = player.display_name || 'Player'
   const foot      = player.preferred_foot || player.foot
+  const canWatchlist = Boolean(
+    user && player.profile_id !== user.id &&
+    ['academy', 'agent', 'coach', 'club', 'manager', 'sports_analyst', 'scout', 'admin'].includes(viewerRole),
+  )
 
   const completeFields = [
     player.position, player.age, player.nationality, player.height_cm,
@@ -485,7 +510,16 @@ export default function PlayerProfile({ playerId, supabase, user, onBack, onSign
                 <div className="d-flex flex-wrap align-items-center gap-2 mb-1">
                   <h1 className="h3 fw-bold mb-0" style={{ color: 'var(--fc-blue-700)' }}>{fullName}</h1>
                   <VerifiedBadge status={vsStatus} role={profile?.role} label={profile?.verification_badge} userId={profile?.id} showId={vsStatus === 'verified'} className="px-2 py-1" />
+                  {canWatchlist && (
+                    <button className={`btn btn-sm ${watchlisted ? 'btn-outline-primary' : 'btn-primary'} rounded-pill`}
+                      type="button" onClick={toggleWatchlist} disabled={watchlistBusy}>
+                      {watchlistBusy
+                        ? <><span className="spinner-border spinner-border-sm me-1" />Updating…</>
+                        : <><i className={`bi ${watchlisted ? 'bi-bookmark-check-fill' : 'bi-bookmark-plus'} me-1`} />{watchlisted ? 'Remove from watchlist' : 'Add to watchlist'}</>}
+                    </button>
+                  )}
                 </div>
+                {watchlistError && <div className="text-danger small mt-1" role="alert">{watchlistError}</div>}
                 <div className="d-flex flex-wrap gap-2 mb-3">
                   <AvailabilityBadge availability={player.availability} />
                   {player.age_group && <span className="badge text-bg-light border"><i className="bi bi-people-fill me-1" style={{ fontSize: 10 }} />{player.age_group}</span>}

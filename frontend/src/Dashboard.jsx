@@ -103,6 +103,113 @@ function StatCard({ icon, label, value, colour }) {
   )
 }
 
+function WatchlistedPlayers({ supabase, user }) {
+  const [open, setOpen] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [items, setItems] = useState(null)
+  const [error, setError] = useState('')
+  const [removingId, setRemovingId] = useState(null)
+
+  const toggle = async () => {
+    if (open) {
+      setOpen(false)
+      return
+    }
+    setOpen(true)
+    if (items) return
+    setLoading(true)
+    setError('')
+    try {
+      const { data: saved, error: savedError } = await supabase
+        .from('watchlists')
+        .select('id, player_id, created_at')
+        .eq('owner_id', user.id)
+        .order('created_at', { ascending: false })
+      if (savedError) {
+        setError(savedError.message)
+        return
+      }
+      const playerIds = (saved ?? []).map((entry) => entry.player_id).filter(Boolean)
+      if (!playerIds.length) {
+        setItems([])
+        return
+      }
+      const { data: players, error: playersError } = await supabase
+        .from('players')
+        .select('id, display_name, position, country, age')
+        .in('id', playerIds)
+      if (playersError) {
+        setError(playersError.message)
+        return
+      }
+      const playerMap = new Map((players ?? []).map((player) => [player.id, player]))
+      setItems((saved ?? []).map((entry) => ({ ...entry, player: playerMap.get(entry.player_id) })).filter((entry) => entry.player))
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : String(loadError))
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const remove = async (item) => {
+    setRemovingId(item.id)
+    setError('')
+    try {
+      const { error: removeError } = await supabase.from('watchlists').delete().eq('id', item.id).eq('owner_id', user.id)
+      if (removeError) {
+        setError(removeError.message)
+        return
+      }
+      setItems((current) => current.filter((entry) => entry.id !== item.id))
+    } catch (removeError) {
+      setError(removeError instanceof Error ? removeError.message : String(removeError))
+    } finally {
+      setRemovingId(null)
+    }
+  }
+
+  return (
+    <section className="card p-3 mb-4">
+      <button className="btn btn-outline-primary d-inline-flex align-items-center gap-2"
+        type="button" aria-expanded={open} onClick={toggle}>
+        <i className="bi bi-bookmark-star-fill" />
+        Watchlisted players
+        {items && <span className="badge text-bg-primary">{items.length}</span>}
+        <i className={`bi ${open ? 'bi-chevron-up' : 'bi-chevron-down'} ms-1`} />
+      </button>
+      {open && (
+        <div className="mt-3">
+          {loading ? (
+            <div className="small text-muted"><span className="spinner-border spinner-border-sm me-2" />Loading watchlist…</div>
+          ) : error ? (
+            <div className="alert alert-danger py-2 mb-0" role="alert">{error}</div>
+          ) : items.length === 0 ? (
+            <p className="small text-muted mb-0">No players in your watchlist yet.</p>
+          ) : (
+            <div className="d-flex flex-column gap-2">
+              {items.map((item) => (
+                <div key={item.id} className="d-flex flex-wrap justify-content-between align-items-center gap-2 p-2 rounded"
+                  style={{ background: 'var(--bs-secondary-bg)' }}>
+                  <div>
+                    <div className="fw-semibold">{item.player.display_name || 'Player'}</div>
+                    <div className="small text-muted">
+                      {[item.player.position, item.player.age ? `${item.player.age} yrs` : null, item.player.country].filter(Boolean).join(' · ') || 'Player profile'}
+                    </div>
+                  </div>
+                  <button className="btn btn-sm btn-outline-danger" type="button" disabled={removingId === item.id}
+                    onClick={() => remove(item)}>
+                    {removingId === item.id ? <span className="spinner-border spinner-border-sm" /> : 'Remove'}
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  )
+}
+
 function SectionCard({ title, children, action }) {
   return (
     <section className="card p-4 mb-4">
@@ -1301,6 +1408,7 @@ function CoachDashboard({ supabase, user, profile }) {
         <StatCard icon="bi-trophy"    label="Hired"              value={hiredCount ?? '—'} colour="linear-gradient(135deg,#198754,#20c997)" />
         <StatCard icon="bi-eye"       label="Visibility"         value={draft?.is_public ? 'Public' : 'Private'} colour={draft?.is_public ? 'linear-gradient(135deg,#198754,#20c997)' : 'linear-gradient(135deg,#6c757d,#adb5bd)'} />
       </div>
+      <WatchlistedPlayers supabase={supabase} user={user} />
       {error  && <div className="alert alert-danger"  role="alert">{error}</div>}
       {notice && <div className="alert alert-success" role="status">{notice}</div>}
 
@@ -1616,6 +1724,7 @@ function AgentDashboard({ supabase, user, profile }) {
         <StatCard icon="bi-hourglass-split" label="Pending requests"     value={pendingCount ?? '—'}   colour="var(--fc-gradient-gold)" />
         <StatCard icon="bi-star"            label="Avg. rating"          value={avgRating ? `${avgRating}/5` : '—'}  colour="linear-gradient(135deg,#6f42c1,#9d63e8)" />
       </div>
+      <WatchlistedPlayers supabase={supabase} user={user} />
 
       {error  && <div className="alert alert-danger"  role="alert">{error}</div>}
       {notice && <div className="alert alert-success" role="status">{notice}</div>}
@@ -1873,6 +1982,7 @@ function AcademyDashboard({ supabase, user, profile }) {
         <StatCard icon="bi-shield-check"   label="Access requests" value={stats.accessReqs ?? '—'}              colour="linear-gradient(135deg,#6f42c1,#9d63e8)" />
         <StatCard icon="bi-calendar-event" label="Active trials"   value={stats.trials ?? '—'}                 colour="linear-gradient(135deg,#198754,#20c997)" />
       </div>
+      <WatchlistedPlayers supabase={supabase} user={user} />
 
       {error  && <div className="alert alert-danger"  role="alert">{error}</div>}
       {notice && <div className="alert alert-success" role="status">{notice}</div>}
@@ -2178,6 +2288,7 @@ function SportsAnalystDashboard({ supabase, user, profile }) {
         <StatCard icon="bi-people"         label="Rosters"           value={rosterCount ?? '—'} colour="var(--fc-gradient-gold)" />
         <StatCard icon="bi-eye"            label="Visibility"        value={draft?.is_public ? 'Public' : 'Private'} colour={draft?.is_public ? 'linear-gradient(135deg,#198754,#20c997)' : 'linear-gradient(135deg,#6c757d,#adb5bd)'} />
       </div>
+      <WatchlistedPlayers supabase={supabase} user={user} />
 
       {error  && <div className="alert alert-danger"  role="alert">{error}</div>}
       {notice && <div className="alert alert-success" role="status">{notice}</div>}
