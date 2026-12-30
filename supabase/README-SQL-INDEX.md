@@ -21,7 +21,7 @@ Run it in Supabase SQL Editor: https://supabase.com/dashboard/project/qnueqhlxmt
 | `migrations/20261228000000_expand_currency_and_ai_report_visibility.sql` | Expands listing currencies, adds job currency, and adds `ai_scout_reports.is_public` | Run after `ai-scout-schema.sql` |
 | `migrations/20261230000000_reconcile_frontend_dashboard_schema.sql` | Adds dashboard social/profile columns, application statuses, and owner-protected roster tables | Run after the baseline schema and preceding migrations |
 | `fix-profiles-access.sql` | Fixes profile rows + RLS for dashboard loading | Run if users get 401 on dashboard load |
-| `patch-player-search-permissions.sql` | Grants player search permissions | Run if player search shows permission error |
+| `patch-player-search-permissions.sql` | Repairs public player/profile search permissions and verifies the required grants | Run after `fix-all-dashboard-rls.sql` if player search shows a permission error |
 | `guardian-consent.sql` | Adds guardian consent columns to players table | Run when ready for under-18 consent feature |
 
 ## Run order (fresh setup)

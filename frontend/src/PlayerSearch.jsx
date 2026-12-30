@@ -185,10 +185,18 @@ export default function PlayerSearch({ supabase, onPlayerClick }) {
           for (let i = 0; i < profileIds.length; i += CHUNK) chunks.push(profileIds.slice(i, i + CHUNK))
           const profRows = []
           for (const chunk of chunks) {
-            const { data: rows } = await supabase
+            const { data: rows, error: profileError } = await supabase
               .from('profiles')
               .select('id, verification_status')
               .in('id', chunk)
+            if (profileError) {
+              if (!alive) return
+              setPlayers([])
+              setTotalCount(null)
+              setError(profileError.message)
+              setLoading(false)
+              return
+            }
             if (rows) profRows.push(...rows)
           }
           const verifiedIds = new Set(profRows.filter(p => p.verification_status === 'verified').map(p => p.id))
